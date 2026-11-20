@@ -2185,6 +2185,7 @@ async function loadBuah10mgFromSupabase() {
   updateBuah10mgCascadingFilters();
   renderBuah10mg();
   renderBuahProgressChart();
+  renderBuahTop5DefectChart();
 }
 
 
@@ -2484,12 +2485,15 @@ async function setupBuah10mg() {
     updateBuah10mgCascadingFilters();
     renderBuah10mg();
     renderBuahProgressChart();
+    renderBuahtop5defectChart();
+
   });
 
   document.getElementById("regionFilter")?.addEventListener("change", () => {
     updateBuah10mgCascadingFilters();
     renderBuah10mg();
     renderBuahProgressChart();
+    renderBuahTop5DefectChart();
   });
 
   // Event listener untuk Filter Turunan Tabel (Wilayah, Lokasi, Week)
@@ -2546,6 +2550,7 @@ async function setupBuah10mg() {
   updateBuah10mgCascadingFilters();
   renderBuah10mg();
   renderBuahProgressChart();
+  renderBuahTop5DefectChart();
 
   
   // =====================================================
@@ -2809,6 +2814,216 @@ function renderBuahProgressChart() {
       plugins: [ChartDataLabels]
     });
   });
+}
+
+let buahDefectChartInstances = {};
+
+function parseBuahCount(val) {
+  if (val === null || val === undefined || val === "") return 0;
+  const n = parseFloat(String(val).trim().replace(",", "."));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function parseBuahPct(val) {
+  if (val === null || val === undefined || val === "") return 0;
+  const str = String(val).trim();
+  const hasPercent = str.includes("%");
+  const n = parseFloat(str.replace(/%/g, "").replace(",", "."));
+  if (!Number.isFinite(n)) return 0;
+  // Kalau ada tanda '%' atau angkanya sudah > 1, bagi 100 biar jadi desimal (misal 12.89% -> 0.1289)
+  return (hasPercent || Math.abs(n) > 1) ? n / 100 : n;
+}
+
+function parseBuahWeekKey(weekStr) {
+  const parts = String(weekStr).trim().split("'");
+  const wk = parseInt((parts[0] || "").replace(/\D/g, ""), 10);
+  const yr = parts[1] ? parseInt(parts[1].replace(/\D/g, ""), 10) : 0;
+  if (Number.isNaN(wk)) return null;
+  return (Number.isNaN(yr) ? 0 : yr) * 1000 + wk;
+}
+
+function renderBuahTop5DefectChart() {
+  const grid = document.getElementById("buahDefectChartGrid");
+  const emptyMsg = document.getElementById("buahDefectChartEmpty");
+  if (!grid || !buah10mgHeaders.length) return;
+
+  const selectedYear = document.getElementById("yearFilter")?.value || "all";
+  const selectedPG = document.getElementById("regionFilter")?.value || "all";
+
+  const yearIdx = buah10mgColumnIndex(buah10mgHeaders, "Tahun");
+  const pgIdx = buah10mgColumnIndex(buah10mgHeaders, "PG");
+  const weekIdx = buah10mgColumnIndex(buah10mgHeaders, "Week Aktual") >= 0
+    ? buah10mgColumnIndex(buah10mgHeaders, "Week Aktual")
+    : buah10mgColumnIndex(buah10mgHeaders, "Week");
+  const handIdx = buah10mgHeaders.findIndex(h =>
+    String(h ?? "").trim().toLowerCase().includes("jumlah hand")
+  );
+
+  const defectCols = buah10mgHeaders
+    .map((h, idx) => ({
+      idx,
+      rawHeader: String(h ?? "").trim(),
+      label: String(h ?? "").trim().replace(/^%\s*TOTAL\s*DEFECT-\s*/i, "")
+    }))
+    .filter(item => item.rawHeader.toUpperCase().startsWith("% TOTAL DEFECT-"));
+
+  if (!defectCols.length || handIdx < 0 || weekIdx < 0 || pgIdx < 0) return;
+
+  const pgList = ["PG1", "PG2", "PG3", "PG4"];
+  const lineColors = ["#E67E22", "#27AE60", "#2980B9", "#8E44AD", "#D4AC0D"];
+
+  if (selectedPG === "all") {
+    grid.style.display = "grid";
+    grid.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+    pgList.forEach(pg => {
+      const card = document.getElementById(`cardDefectChart${pg}`);
+      if (card) card.style.display = "block";
+    });
+  } else {
+    grid.style.display = "grid";
+    grid.style.gridTemplateColumns = "1fr";
+    pgList.forEach(pg => {
+      const card = document.getElementById(`cardDefectChart${pg}`);
+      if (card) card.style.display = pg === selectedPG ? "block" : "none";
+    });
+  }
+
+  let anyRendered = false;
+
+  pgList.forEach(pgName => {
+    if (selectedPG !== "all" && selectedPG !== pgName) return;
+
+    const canvas = document.getElementById(`buahDefectChart${pgName}`);
+    if (!canvas) return;
+
+    const pgRows = buah10mgRows.filter(row => {
+      const v = row.values || [];
+      const pgOk = String(v[pgIdx] ?? "").trim() === pgName;
+      const yearOk = selectedYear === "all" || (yearIdx >= 0 && String(v[yearIdx] ?? "").trim() === selectedYear);
+      const handVal = parseBuahCount(v[handIdx]);
+      return pgOk && yearOk && handVal > 0;
+    });
+
+    const weekMap = new Map();
+    pgRows.forEach(row => {
+      const wkStr = String(row.values?.[weekIdx] ?? "").trim();
+      if (!wkStr) return;
+      const sortKey = parseBuahWeekKey(wkStr);
+      if (sortKey !== null && !weekMap.has(wkStr)) {
+        weekMap.set(wkStr, sortKey);
+      }
+    });
+
+    const last5Weeks = [...weekMap.entries()]
+      .sort((a, b) => a[1] - b[1])
+      .slice(-5)
+      .map(entry => entry[0]);
+
+    if (buahDefectChartInstances[pgName]) {
+      buahDefectChartInstances[pgName].destroy();
+      delete buahDefectChartInstances[pgName];
+    }
+
+    if (!last5Weeks.length) return;
+    anyRendered = true;
+
+    const rows5Weeks = pgRows.filter(row =>
+      last5Weeks.includes(String(row.values?.[weekIdx] ?? "").trim())
+    );
+
+    // Tentukan Top 5 defect hanya dari WEEK TERBARU
+    const latestWeek = last5Weeks[last5Weeks.length - 1];
+    const rowsLatestWeek = rows5Weeks.filter(
+      row => String(row.values?.[weekIdx] ?? "").trim() === latestWeek
+    );
+    const totalHandLatest = rowsLatestWeek.reduce(
+      (acc, r) => acc + parseBuahCount(r.values?.[handIdx]),
+      0
+    );
+
+    const rankedDefects = defectCols.map(col => {
+      const weightedSumLatest = rowsLatestWeek.reduce((acc, r) => {
+        const pct = parseBuahPct(r.values?.[col.idx]);
+        const hand = parseBuahCount(r.values?.[handIdx]);
+        return acc + (pct * hand);
+      }, 0);
+
+      const latestPct = totalHandLatest > 0 ? (weightedSumLatest / totalHandLatest) * 100 : 0;
+      return { ...col, latestPct };
+    });
+
+    const top5 = rankedDefects
+      .sort((a, b) => b.latestPct - a.latestPct)
+      .slice(0, 5);
+
+    // Hitung titik per week di 5 week terakhir untuk 5 defect terpilih
+    const datasets = top5.map((defect, i) => {
+      const series = last5Weeks.map(wk => {
+        const wRows = rows5Weeks.filter(r => String(r.values?.[weekIdx] ?? "").trim() === wk);
+        const totHandWk = wRows.reduce((acc, r) => acc + parseBuahCount(r.values?.[handIdx]), 0);
+        const wSumWk = wRows.reduce((acc, r) => {
+          return acc + (parseBuahPct(r.values?.[defect.idx]) * parseBuahCount(r.values?.[handIdx]));
+        }, 0);
+        return totHandWk > 0 ? Number(((wSumWk / totHandWk) * 100).toFixed(1)) : 0;
+      });
+
+      return {
+        label: defect.label,
+        data: series,
+        borderColor: lineColors[i % lineColors.length],
+        backgroundColor: lineColors[i % lineColors.length],
+        borderWidth: 2.5,
+        pointRadius: 4,
+        tension: 0.15,
+        fill: false
+      };
+    });
+
+    buahDefectChartInstances[pgName] = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: last5Weeks.map(w => w.split("'")[0]),
+        datasets
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { position: "bottom" },
+          datalabels: {
+            display: true,
+            align: "top",
+            font: { size: 9, weight: "bold" },
+            formatter: v => (v > 0 ? `${v}%` : "")
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}%`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: v => `${v}%` },
+            grid: { color: "#edf1ee" }
+          },
+          x: {
+            grid: { display: false }
+          }
+        }
+      },
+      plugins: [ChartDataLabels]
+    });
+  });
+
+  if (!anyRendered) {
+    grid.style.display = "none";
+    emptyMsg?.classList.remove("hidden");
+  } else {
+    emptyMsg?.classList.add("hidden");
+  }
 }
 
 function bibitFormValue(id) {
@@ -11366,3 +11581,176 @@ async function deleteBuah10mgRow(id) {
     alert("Gagal menghapus data: " + error.message);
   }
 }
+
+let dashboardBuahDefectChartInstances = {};
+
+function renderDashboardBuahTop5DefectChart(latestYearOverride = null) {
+  const grid = document.getElementById("dashboardBuahDefectChartGrid");
+  if (!grid || !buah10mgHeaders.length || !Array.isArray(buah10mgRows)) return;
+
+  const yearIdx = buah10mgColumnIndex(buah10mgHeaders, "Tahun");
+  const pgIdx = buah10mgColumnIndex(buah10mgHeaders, "PG");
+  const weekIdx = buah10mgColumnIndex(buah10mgHeaders, "Week Aktual") >= 0
+    ? buah10mgColumnIndex(buah10mgHeaders, "Week Aktual")
+    : buah10mgColumnIndex(buah10mgHeaders, "Week");
+  const handIdx = buah10mgHeaders.findIndex(h =>
+    String(h ?? "").trim().toLowerCase().includes("jumlah hand")
+  );
+
+  const defectCols = buah10mgHeaders
+    .map((h, idx) => ({
+      idx,
+      rawHeader: String(h ?? "").trim(),
+      label: String(h ?? "").trim().replace(/^%\s*TOTAL\s*DEFECT-\s*/i, "")
+    }))
+    .filter(item => item.rawHeader.toUpperCase().startsWith("% TOTAL DEFECT-"));
+
+  if (!defectCols.length || handIdx < 0 || weekIdx < 0 || pgIdx < 0) return;
+
+  // Tentukan tahun terbaru otomatis jika tidak di-override
+  let targetYear = latestYearOverride;
+  if (!targetYear && yearIdx >= 0) {
+    const years = buah10mgRows
+      .map(r => String(r.values?.[yearIdx] ?? "").trim())
+      .filter(Boolean);
+    if (years.length) {
+      targetYear = [...years].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
+    }
+  }
+
+  const pgList = ["PG1", "PG2", "PG3", "PG4"];
+  const lineColors = ["#E67E22", "#27AE60", "#2980B9", "#8E44AD", "#D4AC0D"];
+
+  pgList.forEach(pgName => {
+    const canvas = document.getElementById(`dashboardBuahDefectChart${pgName}`);
+    if (!canvas) return;
+
+    if (dashboardBuahDefectChartInstances[pgName]) {
+      dashboardBuahDefectChartInstances[pgName].destroy();
+      delete dashboardBuahDefectChartInstances[pgName];
+    }
+
+    const pgRows = buah10mgRows.filter(row => {
+      const v = row.values || [];
+      const pgOk = String(v[pgIdx] ?? "").trim() === pgName;
+      const yearOk = !targetYear || yearIdx < 0 || String(v[yearIdx] ?? "").trim() === targetYear;
+      const handVal = parseBuahCount(v[handIdx]);
+      return pgOk && yearOk && handVal > 0;
+    });
+
+    const weekMap = new Map();
+    pgRows.forEach(row => {
+      const wkStr = String(row.values?.[weekIdx] ?? "").trim();
+      if (!wkStr) return;
+      const sortKey = parseBuahWeekKey(wkStr);
+      if (sortKey !== null && !weekMap.has(wkStr)) {
+        weekMap.set(wkStr, sortKey);
+      }
+    });
+
+    const last5Weeks = [...weekMap.entries()]
+      .sort((a, b) => a[1] - b[1])
+      .slice(-5)
+      .map(entry => entry[0]);
+
+    if (!last5Weeks.length) return;
+
+    // Kelompokkan baris per week sekali saja agar lebih ringan
+    const rowsByWeek = new Map();
+    last5Weeks.forEach(wk => rowsByWeek.set(wk, []));
+    pgRows.forEach(r => {
+      const wk = String(r.values?.[weekIdx] ?? "").trim();
+      if (rowsByWeek.has(wk)) {
+        rowsByWeek.get(wk).push(r);
+      }
+    });
+
+    // Hitung total hand per week sekali saja
+    const totalHandByWeek = new Map();
+    last5Weeks.forEach(wk => {
+      const tot = (rowsByWeek.get(wk) || []).reduce(
+        (acc, r) => acc + parseBuahCount(r.values?.[handIdx]),
+        0
+      );
+      totalHandByWeek.set(wk, tot);
+    });
+
+    // Tentukan Top 5 defect dari WEEK TERBARU
+    const latestWeek = last5Weeks[last5Weeks.length - 1];
+    const latestRows = rowsByWeek.get(latestWeek) || [];
+    const totalHandLatest = totalHandByWeek.get(latestWeek) || 0;
+
+    const top5 = defectCols
+      .map(col => {
+        const weightedSumLatest = latestRows.reduce((acc, r) => {
+          return acc + (parseBuahPct(r.values?.[col.idx]) * parseBuahCount(r.values?.[handIdx]));
+        }, 0);
+        const latestPct = totalHandLatest > 0 ? (weightedSumLatest / totalHandLatest) * 100 : 0;
+        return { ...col, latestPct };
+      })
+      .sort((a, b) => b.latestPct - a.latestPct)
+      .slice(0, 5);
+
+    const datasets = top5.map((defect, i) => {
+      const series = last5Weeks.map(wk => {
+        const wRows = rowsByWeek.get(wk) || [];
+        const totHandWk = totalHandByWeek.get(wk) || 0;
+        const wSumWk = wRows.reduce((acc, r) => {
+          return acc + (parseBuahPct(r.values?.[defect.idx]) * parseBuahCount(r.values?.[handIdx]));
+        }, 0);
+        return totHandWk > 0 ? Number(((wSumWk / totHandWk) * 100).toFixed(1)) : 0;
+      });
+
+      return {
+        label: defect.label,
+        data: series,
+        borderColor: lineColors[i % lineColors.length],
+        backgroundColor: lineColors[i % lineColors.length],
+        borderWidth: 2.5,
+        pointRadius: 4,
+        tension: 0.15,
+        fill: false
+      };
+    });
+
+    dashboardBuahDefectChartInstances[pgName] = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: last5Weeks.map(w => w.split("'")[0]),
+        datasets
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { position: "bottom" },
+          datalabels: {
+            display: true,
+            align: "top",
+            font: { size: 9, weight: "bold" },
+            formatter: v => (v > 0 ? `${v}%` : "")
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}%`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: v => `${v}%` },
+            grid: { color: "#edf1ee" }
+          },
+          x: {
+            grid: { display: false }
+          }
+        }
+      },
+      plugins: [ChartDataLabels]
+    });
+  });
+}
+  
