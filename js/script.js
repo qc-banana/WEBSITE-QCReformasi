@@ -2485,7 +2485,7 @@ async function setupBuah10mg() {
     updateBuah10mgCascadingFilters();
     renderBuah10mg();
     renderBuahProgressChart();
-    renderBuahtop5defectChart();
+    renderBuahTop5defectChart();
 
   });
 
@@ -11325,8 +11325,8 @@ async function renderDashboardBuah() {
   const sampleHeaders = rows[0].headers || [];
   const yearIdx = buah10mgColumnIndex(sampleHeaders, "Tahun");
   const pgIdx = buah10mgColumnIndex(sampleHeaders, "PG");
-  const weekIdx = buah10mgColumnIndex(sampleHeaders, "Week Aktual") >= 0 
-    ? buah10mgColumnIndex(sampleHeaders, "Week Aktual") 
+  const weekIdx = buah10mgColumnIndex(sampleHeaders, "Week Aktual") >= 0
+    ? buah10mgColumnIndex(sampleHeaders, "Week Aktual")
     : buah10mgColumnIndex(sampleHeaders, "Week");
 
   const pembagiIdx = sampleHeaders.findIndex(h => h.toLowerCase().includes("jumlah hand") || h.toLowerCase().includes("total hand"));
@@ -11404,6 +11404,7 @@ async function renderDashboardBuah() {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false,
         plugins: {
           legend: { display: false },
           datalabels: {
@@ -11427,6 +11428,184 @@ async function renderDashboardBuah() {
             grid: { color: '#edf1ee' }
           },
           x: { grid: { display: false } }
+        }
+      },
+      plugins: [ChartDataLabels]
+    });
+  });
+
+  // Render Top 5 Defect tepat setelah grafik kebersihan buah selesai
+  requestAnimationFrame(() => {
+    renderDashboardBuahTop5DefectChart(latestYear, rows, sampleHeaders);
+  });
+}
+
+let dashboardBuahDefectChartInstances = {};
+
+function renderDashboardBuahTop5DefectChart(latestYearOverride = null, preloadedRows = null, preloadedHeaders = null) {
+  const grid = document.getElementById("dashboardBuahDefectChartGrid");
+  const rowsSource = Array.isArray(preloadedRows) && preloadedRows.length ? preloadedRows : buah10mgRows;
+  const headersSource = Array.isArray(preloadedHeaders) && preloadedHeaders.length
+    ? preloadedHeaders
+    : (buah10mgHeaders.length ? buah10mgHeaders : (rowsSource[0]?.headers || []));
+
+  if (!grid || !headersSource.length || !Array.isArray(rowsSource) || !rowsSource.length) return;
+
+  const yearIdx = buah10mgColumnIndex(headersSource, "Tahun");
+  const pgIdx = buah10mgColumnIndex(headersSource, "PG");
+  const weekIdx = buah10mgColumnIndex(headersSource, "Week Aktual") >= 0
+    ? buah10mgColumnIndex(headersSource, "Week Aktual")
+    : buah10mgColumnIndex(headersSource, "Week");
+  const handIdx = headersSource.findIndex(h =>
+    String(h ?? "").trim().toLowerCase().includes("jumlah hand")
+  );
+
+  const defectCols = headersSource
+    .map((h, idx) => ({
+      idx,
+      rawHeader: String(h ?? "").trim(),
+      label: String(h ?? "").trim().replace(/^%\s*TOTAL\s*DEFECT-\s*/i, "")
+    }))
+    .filter(item => item.rawHeader.toUpperCase().startsWith("% TOTAL DEFECT-"));
+
+  if (!defectCols.length || handIdx < 0 || weekIdx < 0 || pgIdx < 0) return;
+
+  let targetYear = latestYearOverride;
+  if (!targetYear && yearIdx >= 0) {
+    const years = rowsSource
+      .map(r => Number(r.values?.[yearIdx]))
+      .filter(y => Number.isFinite(y) && y > 0);
+    if (years.length) {
+      targetYear = String(Math.max(...years));
+    }
+  }
+
+  const pgList = ["PG1", "PG2", "PG3", "PG4"];
+  const lineColors = ["#E67E22", "#27AE60", "#2980B9", "#8E44AD", "#D4AC0D"];
+
+  pgList.forEach(pgName => {
+    const canvas = document.getElementById(`dashboardBuahDefectChart${pgName}`);
+    if (!canvas) return;
+
+    if (dashboardBuahDefectChartInstances[pgName]) {
+      dashboardBuahDefectChartInstances[pgName].destroy();
+      delete dashboardBuahDefectChartInstances[pgName];
+    }
+
+    const pgRows = rowsSource.filter(row => {
+      const v = row.values || [];
+      const pgOk = String(v[pgIdx] ?? "").trim() === pgName;
+      const yearOk = !targetYear || yearIdx < 0 || String(v[yearIdx] ?? "").trim() === String(targetYear);
+      const handVal = parseBuahCount(v[handIdx]);
+      return pgOk && yearOk && handVal > 0;
+    });
+
+    const weekMap = new Map();
+    pgRows.forEach(row => {
+      const wkStr = String(row.values?.[weekIdx] ?? "").trim();
+      if (!wkStr) return;
+      const sortKey = parseBuahWeekKey(wkStr);
+      if (sortKey !== null && !weekMap.has(wkStr)) {
+        weekMap.set(wkStr, sortKey);
+      }
+    });
+
+    const last5Weeks = [...weekMap.entries()]
+      .sort((a, b) => a[1] - b[1])
+      .slice(-5)
+      .map(entry => entry[0]);
+
+    if (!last5Weeks.length) return;
+
+    const rowsByWeek = new Map();
+    last5Weeks.forEach(wk => rowsByWeek.set(wk, []));
+    pgRows.forEach(r => {
+      const wk = String(r.values?.[weekIdx] ?? "").trim();
+      if (rowsByWeek.has(wk)) {
+        rowsByWeek.get(wk).push(r);
+      }
+    });
+
+    const totalHandByWeek = new Map();
+    last5Weeks.forEach(wk => {
+      const tot = (rowsByWeek.get(wk) || []).reduce(
+        (acc, r) => acc + parseBuahCount(r.values?.[handIdx]),
+        0
+      );
+      totalHandByWeek.set(wk, tot);
+    });
+
+    const latestWeek = last5Weeks[last5Weeks.length - 1];
+    const latestRows = rowsByWeek.get(latestWeek) || [];
+    const totalHandLatest = totalHandByWeek.get(latestWeek) || 0;
+
+    const top5 = defectCols
+      .map(col => {
+        const weightedSumLatest = latestRows.reduce((acc, r) => {
+          return acc + (parseBuahPct(r.values?.[col.idx]) * parseBuahCount(r.values?.[handIdx]));
+        }, 0);
+        const latestPct = totalHandLatest > 0 ? (weightedSumLatest / totalHandLatest) * 100 : 0;
+        return { ...col, latestPct };
+      })
+      .sort((a, b) => b.latestPct - a.latestPct)
+      .slice(0, 5);
+
+    const datasets = top5.map((defect, i) => {
+      const series = last5Weeks.map(wk => {
+        const wRows = rowsByWeek.get(wk) || [];
+        const totHandWk = totalHandByWeek.get(wk) || 0;
+        const wSumWk = wRows.reduce((acc, r) => {
+          return acc + (parseBuahPct(r.values?.[defect.idx]) * parseBuahCount(r.values?.[handIdx]));
+        }, 0);
+        return totHandWk > 0 ? Number(((wSumWk / totHandWk) * 100).toFixed(1)) : 0;
+      });
+
+      return {
+        label: defect.label,
+        data: series,
+        borderColor: lineColors[i % lineColors.length],
+        backgroundColor: lineColors[i % lineColors.length],
+        borderWidth: 2.5,
+        pointRadius: 4,
+        tension: 0.15,
+        fill: false
+      };
+    });
+
+    dashboardBuahDefectChartInstances[pgName] = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: last5Weeks.map(w => w.split("'")[0]),
+        datasets
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { position: "bottom" },
+          datalabels: {
+            display: true,
+            align: "top",
+            font: { size: 9, weight: "bold" },
+            formatter: v => (v > 0 ? `${v}%` : "")
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}%`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: v => `${v}%` },
+            grid: { color: "#edf1ee" }
+          },
+          x: {
+            grid: { display: false }
+          }
         }
       },
       plugins: [ChartDataLabels]
@@ -11582,175 +11761,3 @@ async function deleteBuah10mgRow(id) {
   }
 }
 
-let dashboardBuahDefectChartInstances = {};
-
-function renderDashboardBuahTop5DefectChart(latestYearOverride = null) {
-  const grid = document.getElementById("dashboardBuahDefectChartGrid");
-  if (!grid || !buah10mgHeaders.length || !Array.isArray(buah10mgRows)) return;
-
-  const yearIdx = buah10mgColumnIndex(buah10mgHeaders, "Tahun");
-  const pgIdx = buah10mgColumnIndex(buah10mgHeaders, "PG");
-  const weekIdx = buah10mgColumnIndex(buah10mgHeaders, "Week Aktual") >= 0
-    ? buah10mgColumnIndex(buah10mgHeaders, "Week Aktual")
-    : buah10mgColumnIndex(buah10mgHeaders, "Week");
-  const handIdx = buah10mgHeaders.findIndex(h =>
-    String(h ?? "").trim().toLowerCase().includes("jumlah hand")
-  );
-
-  const defectCols = buah10mgHeaders
-    .map((h, idx) => ({
-      idx,
-      rawHeader: String(h ?? "").trim(),
-      label: String(h ?? "").trim().replace(/^%\s*TOTAL\s*DEFECT-\s*/i, "")
-    }))
-    .filter(item => item.rawHeader.toUpperCase().startsWith("% TOTAL DEFECT-"));
-
-  if (!defectCols.length || handIdx < 0 || weekIdx < 0 || pgIdx < 0) return;
-
-  // Tentukan tahun terbaru otomatis jika tidak di-override
-  let targetYear = latestYearOverride;
-  if (!targetYear && yearIdx >= 0) {
-    const years = buah10mgRows
-      .map(r => String(r.values?.[yearIdx] ?? "").trim())
-      .filter(Boolean);
-    if (years.length) {
-      targetYear = [...years].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
-    }
-  }
-
-  const pgList = ["PG1", "PG2", "PG3", "PG4"];
-  const lineColors = ["#E67E22", "#27AE60", "#2980B9", "#8E44AD", "#D4AC0D"];
-
-  pgList.forEach(pgName => {
-    const canvas = document.getElementById(`dashboardBuahDefectChart${pgName}`);
-    if (!canvas) return;
-
-    if (dashboardBuahDefectChartInstances[pgName]) {
-      dashboardBuahDefectChartInstances[pgName].destroy();
-      delete dashboardBuahDefectChartInstances[pgName];
-    }
-
-    const pgRows = buah10mgRows.filter(row => {
-      const v = row.values || [];
-      const pgOk = String(v[pgIdx] ?? "").trim() === pgName;
-      const yearOk = !targetYear || yearIdx < 0 || String(v[yearIdx] ?? "").trim() === targetYear;
-      const handVal = parseBuahCount(v[handIdx]);
-      return pgOk && yearOk && handVal > 0;
-    });
-
-    const weekMap = new Map();
-    pgRows.forEach(row => {
-      const wkStr = String(row.values?.[weekIdx] ?? "").trim();
-      if (!wkStr) return;
-      const sortKey = parseBuahWeekKey(wkStr);
-      if (sortKey !== null && !weekMap.has(wkStr)) {
-        weekMap.set(wkStr, sortKey);
-      }
-    });
-
-    const last5Weeks = [...weekMap.entries()]
-      .sort((a, b) => a[1] - b[1])
-      .slice(-5)
-      .map(entry => entry[0]);
-
-    if (!last5Weeks.length) return;
-
-    // Kelompokkan baris per week sekali saja agar lebih ringan
-    const rowsByWeek = new Map();
-    last5Weeks.forEach(wk => rowsByWeek.set(wk, []));
-    pgRows.forEach(r => {
-      const wk = String(r.values?.[weekIdx] ?? "").trim();
-      if (rowsByWeek.has(wk)) {
-        rowsByWeek.get(wk).push(r);
-      }
-    });
-
-    // Hitung total hand per week sekali saja
-    const totalHandByWeek = new Map();
-    last5Weeks.forEach(wk => {
-      const tot = (rowsByWeek.get(wk) || []).reduce(
-        (acc, r) => acc + parseBuahCount(r.values?.[handIdx]),
-        0
-      );
-      totalHandByWeek.set(wk, tot);
-    });
-
-    // Tentukan Top 5 defect dari WEEK TERBARU
-    const latestWeek = last5Weeks[last5Weeks.length - 1];
-    const latestRows = rowsByWeek.get(latestWeek) || [];
-    const totalHandLatest = totalHandByWeek.get(latestWeek) || 0;
-
-    const top5 = defectCols
-      .map(col => {
-        const weightedSumLatest = latestRows.reduce((acc, r) => {
-          return acc + (parseBuahPct(r.values?.[col.idx]) * parseBuahCount(r.values?.[handIdx]));
-        }, 0);
-        const latestPct = totalHandLatest > 0 ? (weightedSumLatest / totalHandLatest) * 100 : 0;
-        return { ...col, latestPct };
-      })
-      .sort((a, b) => b.latestPct - a.latestPct)
-      .slice(0, 5);
-
-    const datasets = top5.map((defect, i) => {
-      const series = last5Weeks.map(wk => {
-        const wRows = rowsByWeek.get(wk) || [];
-        const totHandWk = totalHandByWeek.get(wk) || 0;
-        const wSumWk = wRows.reduce((acc, r) => {
-          return acc + (parseBuahPct(r.values?.[defect.idx]) * parseBuahCount(r.values?.[handIdx]));
-        }, 0);
-        return totHandWk > 0 ? Number(((wSumWk / totHandWk) * 100).toFixed(1)) : 0;
-      });
-
-      return {
-        label: defect.label,
-        data: series,
-        borderColor: lineColors[i % lineColors.length],
-        backgroundColor: lineColors[i % lineColors.length],
-        borderWidth: 2.5,
-        pointRadius: 4,
-        tension: 0.15,
-        fill: false
-      };
-    });
-
-    dashboardBuahDefectChartInstances[pgName] = new Chart(canvas, {
-      type: "line",
-      data: {
-        labels: last5Weeks.map(w => w.split("'")[0]),
-        datasets
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: { position: "bottom" },
-          datalabels: {
-            display: true,
-            align: "top",
-            font: { size: 9, weight: "bold" },
-            formatter: v => (v > 0 ? `${v}%` : "")
-          },
-          tooltip: {
-            callbacks: {
-              label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}%`
-            }
-          }
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: { callback: v => `${v}%` },
-            grid: { color: "#edf1ee" }
-          },
-          x: {
-            grid: { display: false }
-          }
-        }
-      },
-      plugins: [ChartDataLabels]
-    });
-  });
-}
-  
