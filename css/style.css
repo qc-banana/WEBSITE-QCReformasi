@@ -2323,3 +2323,56 @@ select {
   z-index: 10;
   background-color: var(--g9);
 }
+
+/* ==========================================================================
+   UNIFIED TABLE PAGINATION
+   ========================================================================== */
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 0;
+}
+
+.table-pagination span {
+  font-size: 13px;
+  color: #194b35;
+  font-weight: 500;
+}
+
+.table-pagination > span:first-child {
+  margin-right: auto;
+  color: #66766d;
+}
+
+.table-pagination .btn,
+.table-pagination button {
+  padding: 8px 14px;
+  border: 1px solid #ccd9d1;
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--g8);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.table-pagination .btn:hover:not(:disabled),
+.table-pagination button:hover:not(:disabled) {
+  background: var(--g1);
+  border-color: var(--g7);
+}
+
+.table-pagination .btn:disabled,
+.table-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: #f4f7f5;
+  color: #7b8981;
+  border-color: #dfe8e2;
+}

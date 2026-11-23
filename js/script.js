@@ -301,6 +301,49 @@ function statusClass(v) {
   return v.includes("baik") ? "ok" : v.includes("monitor") ? "warn" : "bad";
 }
 
+function renderTablePagination({
+  container,
+  page,
+  totalPages,
+  startIndex,
+  endIndex,
+  totalRows,
+  onPageChange
+}) {
+  if (!container) return;
+  container.innerHTML = "";
+
+  if (!totalRows || totalPages <= 1) return;
+
+  const info = document.createElement("span");
+  info.className = "pagination-range-info";
+  info.textContent = `Menampilkan ${startIndex + 1}–${endIndex} dari ${totalRows.toLocaleString("id-ID")} data`;
+
+  const prevBtn = document.createElement("button");
+  prevBtn.type = "button";
+  prevBtn.className = "btn btn-light";
+  prevBtn.textContent = "‹ Sebelumnya";
+  prevBtn.disabled = page <= 1;
+  prevBtn.addEventListener("click", () => {
+    if (page > 1) onPageChange(page - 1);
+  });
+
+  const pageInfo = document.createElement("span");
+  pageInfo.className = "pagination-page-info";
+  pageInfo.textContent = `Halaman ${page} dari ${totalPages}`;
+
+  const nextBtn = document.createElement("button");
+  nextBtn.type = "button";
+  nextBtn.className = "btn btn-light";
+  nextBtn.textContent = "Berikutnya ›";
+  nextBtn.disabled = page >= totalPages;
+  nextBtn.addEventListener("click", () => {
+    if (page < totalPages) onPageChange(page + 1);
+  });
+
+  container.append(info, prevBtn, pageInfo, nextBtn);
+}
+
 function updateUI() {
   const s = staff();
   document.querySelectorAll("#topUserStatus,#sidebarUserStatus").forEach(e => {
@@ -545,21 +588,38 @@ async function loadBIFromSupabase() {
 
   console.log("📊 TOTAL DATA BI DARI SUPABASE:", biRows.length);
 
-  renderBI();
-  renderBILocationRejectCharts();
 
   return biRows;
 }
 
 // Render tabel BI; filter Tahun hanya berlaku untuk tabel
 
-function renderBI() {
+
+function renderBI(page = 1, updateFilters = true) {
+    if (typeof page !== "number" || !Number.isFinite(page)) {
+    page = 1;
+  }
   const body = document.getElementById("dataTableBody");
+  const pagination = document.getElementById("biPagination");
+
   if (!body || pageKey() !== "bud") return;
 
-  const head = document.getElementById("biTableHead")
-    || body.closest("table")?.querySelector("thead");
+  const head =
+    document.getElementById("biTableHead") ||
+    body.closest("table")?.querySelector("thead");
 
+  const PAGE_SIZE = 50;
+
+  const headers = Array.isArray(biHeaders) ? biHeaders : [];
+  const rows = Array.isArray(biRows) ? biRows : [];
+  const isPetugas = staff();
+
+  // Perbarui dropdown terlebih dahulu.
+  if (updateFilters) {
+    updateBICascadingFilters(rows);
+  }
+
+  // Ambil nilai filter setelah dropdown diperbarui.
   const getValue = id =>
     document.getElementById(id)?.value || "all";
 
@@ -570,12 +630,21 @@ function renderBI() {
   const selectedWeek = getValue("biWeekFilter");
   const selectedStandard = getValue("biStandardFilter");
 
-  const headers = Array.isArray(biHeaders) ? biHeaders : [];
-  const rows = Array.isArray(biRows) ? biRows : [];
-  const isPetugas = staff();
-  updateBICascadingFilters(rows);
+  // DAFTAR KOLOM PERSENTASE
+  const percentHeaders = [
+    "Terinject",
+    "Miss Out",
+    "Tepat",
+    "Mengenai Buah",
+    "Terlalu Ujung",
+    "Early",
+    "On Time",
+    "Late",
+    "Kualitas BI",
+    "Injection BI <95%"
+  ];
 
-  // Indeks kolom mengikuti Rekap Data BI.
+  // FILTER DATA
   const filtered = rows.filter(row => {
     const v = row.values || [];
 
@@ -599,17 +668,24 @@ function renderBI() {
       selectedWeek === "all" ||
       String(v[1] ?? "").trim() === selectedWeek;
 
-    // Standar dibaca langsung dari isi kolom Injection BI <95%.
-const standardText = String(v[19] ?? "").trim();
+    const standardText =
+      String(v[19] ?? "").trim();
 
-const standardMatch =
-  selectedStandard === "all" ||
-  standardText === selectedStandard;
-    return yearMatch && pgMatch && regionMatch &&
-      locationMatch && weekMatch && standardMatch;
+    const standardMatch =
+      selectedStandard === "all" ||
+      standardText === selectedStandard;
+
+    return (
+      yearMatch &&
+      pgMatch &&
+      regionMatch &&
+      locationMatch &&
+      weekMatch &&
+      standardMatch
+    );
   });
 
-
+  // HEADER TABEL
   if (head) {
     head.innerHTML = `<tr>${
       headers.map(h => `<th>${esc(String(h ?? ""))}</th>`).join("")
@@ -617,63 +693,94 @@ const standardMatch =
   }
 
   const count = document.getElementById("recordCount");
-  if (count) count.textContent = filtered.length;
 
+  if (count) {
+    count.textContent = filtered.length.toLocaleString("id-ID");
+  }
+
+  if (pagination) {
+    pagination.innerHTML = "";
+  }
+
+  // DATA KOSONG
   if (!headers.length || !filtered.length) {
     body.innerHTML = `
-      <tr><td colspan="${Math.max(1, headers.length + (isPetugas ? 1 : 0))}"
-      style="text-align:center;padding:24px">
-      ${!headers.length
-        ? "Header BI belum tersedia. Silakan unggah Excel."
-        : "Tidak ada data sesuai filter yang dipilih."}
-      </td></tr>`;
+      <tr>
+        <td colspan="${Math.max(1, headers.length + (isPetugas ? 1 : 0))}"
+          style="text-align:center;padding:24px">
+          ${!headers.length
+            ? "Header BI belum tersedia. Silakan unggah Excel."
+            : "Tidak ada data sesuai filter yang dipilih."}
+        </td>
+      </tr>`;
+
     return;
   }
 
-  body.innerHTML = filtered.map(row => {
+  // PAGINATION
+  const totalRows = filtered.length;
+  const totalPages = Math.ceil(totalRows / PAGE_SIZE);
+
+  page = Math.max(1, Math.min(page, totalPages));
+
+  const startIndex = (page - 1) * PAGE_SIZE;
+  const endIndex = Math.min(startIndex + PAGE_SIZE, totalRows);
+
+  const pageRows = filtered.slice(startIndex, endIndex);
+
+  // RENDER BARIS HALAMAN AKTIF
+  const html = pageRows.map(row => {
     const values = row.values || [];
-    const percentHeaders = [
-  "Terinject",
-  "Miss Out",
-  "Tepat",
-  "Mengenai Buah",
-  "Terlalu Ujung",
-  "Early",
-  "On Time",
-  "Late",
-  "Kualitas BI",
-  "Injection BI <95%"
-];
 
-const cells = headers.map((header, i) => {
-  const value = values[i] ?? "";
-  const headerName = String(header ?? "").trim().toLowerCase();
+    const cells = headers.map((header, i) => {
+      const value = values[i] ?? "";
+      const headerName = String(header ?? "").trim().toLowerCase();
 
-  if (headerName === "tanggal") {
-    return `<td>${esc(formatBIDate(value))}</td>`;
-  }
+      if (headerName === "tanggal") {
+        return `<td>${esc(formatBIDate(value))}</td>`;
+      }
 
-  const isPercent = percentHeaders.some(name =>
-    String(header ?? "").trim().toLowerCase() ===
-    name.toLowerCase()
-  );
+      const isPercent = percentHeaders.some(name =>
+        headerName === name.toLowerCase()
+      );
 
-  const displayValue = isPercent
-    ? formatBIPercent(value)
-    : value;
+      const displayValue = isPercent
+        ? formatBIPercent(value)
+        : value;
 
-  return `<td>${esc(String(displayValue))}</td>`;
-}).join("");
+      return `<td>${esc(String(displayValue))}</td>`;
+    }).join("");
 
     const actions = isPetugas ? `
       <td style="white-space:nowrap">
-        <button type="button" onclick="editBIRow(${Number(row.id)})">✏️ Edit</button>
-        <button type="button" onclick="deleteBIRow(${Number(row.id)})">🗑️ Hapus</button>
+        <button type="button"
+          onclick="editBIRow(${Number(row.id)})">
+          ✏️ Edit
+        </button>
+
+        <button type="button"
+          onclick="deleteBIRow(${Number(row.id)})">
+          🗑️ Hapus
+        </button>
       </td>` : "";
 
     return `<tr>${cells}${actions}</tr>`;
   }).join("");
+
+  body.innerHTML = html;
+
+  // TOMBOL PAGINATION
+  renderTablePagination({
+    container: pagination,
+    page,
+    totalPages,
+    startIndex,
+    endIndex,
+    totalRows,
+    onPageChange: nextPage => renderBI(nextPage, false)
+  });
 }
+
 
 function formatBIDate(value) {
   if (value === null || value === undefined || value === "") {
@@ -1820,7 +1927,9 @@ function setupBI() {
     "biWeekFilter",
     "biStandardFilter"
   ].forEach(id => {
-    document.getElementById(id)?.addEventListener("change", renderBI);
+    document.getElementById(id)?.addEventListener("change", () => {
+      renderBI();
+    });
   });
 
   document.getElementById("biTableReset")?.addEventListener("click", () => {
@@ -2390,6 +2499,10 @@ function updateBuah10mgCascadingFilters() {
   weekSelect.value = weeks.includes(oldWeek) ? oldWeek : "all";
 }
 
+
+let buah10mgTablePage = 1;
+const BUAH10MG_PAGE_SIZE = 50;
+
 function renderBuah10mg() {
   const body = document.getElementById("dataTableBody");
   const head = document.getElementById("buah10mgTableHead")
@@ -2399,6 +2512,11 @@ function renderBuah10mg() {
   if (!body) return;
 
   const isPetugas = staff();
+
+  const pagination = document.getElementById("buah10mgPagination");
+  if (pagination) {
+    pagination.classList.add("table-pagination");
+  }
 
   if (head) {
     head.innerHTML = buah10mgHeaders.map(header =>
@@ -2410,69 +2528,163 @@ function renderBuah10mg() {
     }
   }
 
-  // Ambil semua nilai filter
-  const selectedYear = document.getElementById("yearFilter")?.value || "all";
-  const selectedPG = document.getElementById("regionFilter")?.value || "all";
-  const selectedWilayah = document.getElementById("buahWilayahFilter")?.value || "all";
-  const selectedLokasi = document.getElementById("buahLokasiFilter")?.value || "all";
-  const selectedWeek = document.getElementById("buahWeekFilter")?.value || "all";
+  // Filter tabel
+  const selectedYear =
+    document.getElementById("yearFilter")?.value || "all";
+  const selectedPG =
+    document.getElementById("regionFilter")?.value || "all";
+  const selectedWilayah =
+    document.getElementById("buahWilayahFilter")?.value || "all";
+  const selectedLokasi =
+    document.getElementById("buahLokasiFilter")?.value || "all";
+  const selectedWeek =
+    document.getElementById("buahWeekFilter")?.value || "all";
 
   const yearIndex = buah10mgColumnIndex(buah10mgHeaders, "Tahun");
   const pgIndex = buah10mgColumnIndex(buah10mgHeaders, "PG");
   const wilayahIndex = buah10mgColumnIndex(buah10mgHeaders, "Wilayah");
   const lokasiIndex = buah10mgColumnIndex(buah10mgHeaders, "Lokasi");
-  const weekIndex = buah10mgColumnIndex(buah10mgHeaders, "Week Aktual") >= 0 
-    ? buah10mgColumnIndex(buah10mgHeaders, "Week Aktual") 
+
+  const actualWeekIndex =
+    buah10mgColumnIndex(buah10mgHeaders, "Week Aktual");
+
+  const weekIndex = actualWeekIndex >= 0
+    ? actualWeekIndex
     : buah10mgColumnIndex(buah10mgHeaders, "Week");
 
   const filtered = buah10mgRows.filter(row => {
     const v = row.values || [];
-    const year = yearIndex >= 0 ? String(v[yearIndex] ?? "").trim() : "";
-    const pg = pgIndex >= 0 ? String(v[pgIndex] ?? "").trim() : "";
-    const wilayah = wilayahIndex >= 0 ? String(v[wilayahIndex] ?? "").trim() : "";
-    const lokasi = lokasiIndex >= 0 ? String(v[lokasiIndex] ?? "").trim() : "";
-    const week = weekIndex >= 0 ? String(v[weekIndex] ?? "").trim() : "";
 
-    return (selectedYear === "all" || year === selectedYear) &&
-           (selectedPG === "all" || pg === selectedPG) &&
-           (selectedWilayah === "all" || wilayah === selectedWilayah) &&
-           (selectedLokasi === "all" || lokasi === selectedLokasi) &&
-           (selectedWeek === "all" || week === selectedWeek);
+    const year = yearIndex >= 0
+      ? String(v[yearIndex] ?? "").trim() : "";
+    const pg = pgIndex >= 0
+      ? String(v[pgIndex] ?? "").trim() : "";
+    const wilayah = wilayahIndex >= 0
+      ? String(v[wilayahIndex] ?? "").trim() : "";
+    const lokasi = lokasiIndex >= 0
+      ? String(v[lokasiIndex] ?? "").trim() : "";
+    const week = weekIndex >= 0
+      ? String(v[weekIndex] ?? "").trim() : "";
+
+    return (
+      (selectedYear === "all" || year === selectedYear) &&
+      (selectedPG === "all" || pg === selectedPG) &&
+      (selectedWilayah === "all" || wilayah === selectedWilayah) &&
+      (selectedLokasi === "all" || lokasi === selectedLokasi) &&
+      (selectedWeek === "all" || week === selectedWeek)
+    );
   });
-
-  const colspan = buah10mgHeaders.length + (isPetugas ? 1 : 0);
-
-  if (!buah10mgHeaders.length) {
-    body.innerHTML = `<tr><td colspan="${colspan}">Belum ada data. Petugas dapat mengunggah file Excel.</td></tr>`;
-  } else if (!filtered.length) {
-    body.innerHTML = `<tr><td colspan="${colspan}" style="text-align:center;padding:24px">Tidak ada data untuk filter yang dipilih.</td></tr>`;
-  } else {
-    body.innerHTML = filtered.map(row => {
-      const cells = buah10mgHeaders.map((_, index) =>
-        `<td>${esc(String(row.values[index] ?? ""))}</td>`
-      ).join("");
-
-      const actions = isPetugas ? `
-        <td class="buah10mg-actions">
-          <button type="button" class="icon-btn edit-btn" data-buah-edit="${Number(row.id)}">✏️ Edit</button>
-          <button type="button" class="icon-btn delete-btn" data-buah-delete="${Number(row.id)}">🗑️ Hapus</button>
-        </td>` : "";
-
-      return `<tr>${cells}${actions}</tr>`;
-    }).join("");
-  }
 
   const recordCount = document.getElementById("recordCount");
   if (recordCount) recordCount.textContent = filtered.length;
 
-  document.getElementById("actionHead")?.classList.toggle("hidden", !isPetugas);
+  const colspan = buah10mgHeaders.length + (isPetugas ? 1 : 0);
 
+  if (!buah10mgHeaders.length) {
+    body.innerHTML = `
+      <tr>
+        <td colspan="${colspan}">
+          Belum ada data. Petugas dapat mengunggah file Excel.
+        </td>
+      </tr>
+    `;
+
+    if (pagination) pagination.innerHTML = "";
+    return;
+  }
+
+  if (!filtered.length) {
+    body.innerHTML = `
+      <tr>
+        <td colspan="${colspan}"
+            style="text-align:center;padding:24px">
+          Tidak ada data untuk filter yang dipilih.
+        </td>
+      </tr>
+    `;
+
+    if (pagination) pagination.innerHTML = "";
+    return;
+  }
+
+  // Hitung halaman
+  const totalPages = Math.ceil(
+    filtered.length / BUAH10MG_PAGE_SIZE
+  );
+
+  if (buah10mgTablePage > totalPages) {
+    buah10mgTablePage = totalPages;
+  }
+
+  if (buah10mgTablePage < 1) {
+    buah10mgTablePage = 1;
+  }
+
+  const startIndex =
+    (buah10mgTablePage - 1) * BUAH10MG_PAGE_SIZE;
+
+  const endIndex = Math.min(
+    startIndex + BUAH10MG_PAGE_SIZE,
+    filtered.length
+  );
+
+  const pageRows = filtered.slice(
+    startIndex,
+    endIndex
+  );
+
+  // Tampilkan baris halaman aktif
+  body.innerHTML = pageRows.map(row => {
+    const cells = buah10mgHeaders.map((_, index) =>
+      `<td>${esc(String(row.values[index] ?? ""))}</td>`
+    ).join("");
+
+    const actions = isPetugas ? `
+      <td class="buah10mg-actions">
+        <button type="button"
+          class="icon-btn edit-btn"
+          data-buah-edit="${Number(row.id)}">
+          ✏️ Edit
+        </button>
+
+        <button type="button"
+          class="icon-btn delete-btn"
+          data-buah-delete="${Number(row.id)}">
+          🗑️ Hapus
+        </button>
+      </td>
+    ` : "";
+
+    return `<tr>${cells}${actions}</tr>`;
+  }).join("");
+
+  // Tombol pagination (seragam lewat helper)
+  renderTablePagination({
+    container: pagination,
+    page: buah10mgTablePage,
+    totalPages,
+    startIndex,
+    endIndex,
+    totalRows: filtered.length,
+    onPageChange: nextPage => {
+      buah10mgTablePage = nextPage;
+      renderBuah10mg();
+    }
+  });
+
+  // Tampilkan/sembunyikan kolom Aksi
+  document.getElementById("actionHead")
+    ?.classList.toggle("hidden", !isPetugas);
+
+  // Event Edit dan Hapus
   body.querySelectorAll("[data-buah-edit]").forEach(button => {
-    button.onclick = () => editBuah10mgRow(Number(button.dataset.buahEdit));
+    button.onclick = () =>
+      editBuah10mgRow(Number(button.dataset.buahEdit));
   });
 
   body.querySelectorAll("[data-buah-delete]").forEach(button => {
-    button.onclick = () => deleteBuah10mgRow(Number(button.dataset.buahDelete));
+    button.onclick = () =>
+      deleteBuah10mgRow(Number(button.dataset.buahDelete));
   });
 }
 
@@ -2485,7 +2697,7 @@ async function setupBuah10mg() {
     updateBuah10mgCascadingFilters();
     renderBuah10mg();
     renderBuahProgressChart();
-    renderBuahTop5defectChart();
+    renderBuahTop5DefectChart();
 
   });
 
@@ -2547,10 +2759,6 @@ async function setupBuah10mg() {
   });
 
   await loadBuah10mgFromSupabase();
-  updateBuah10mgCascadingFilters();
-  renderBuah10mg();
-  renderBuahProgressChart();
-  renderBuahTop5DefectChart();
 
   
   // =====================================================
@@ -3306,28 +3514,83 @@ console.log("🔎 Filter tabel Bibit diperbarui:", {
 });
 }
 
-function renderBibit() {
+let bibitTablePage = 1;
+const BIBIT_PAGE_SIZE = 50;
+
+function renderBibit(page = bibitTablePage) {
   const body = document.getElementById("bibitTableBody");
+  const pagination = document.getElementById("bibitPagination");
   if (!body) return;
 
   renderBibitTableHead();
 
-  // Update pilihan Week + Lokasi
-  // berdasarkan Tahun + PG
+  // Update pilihan Week + Lokasi berdasarkan Tahun + PG
   populateBibitTableFilters();
   const { y, p, all, chartRows, rows } = bibitRowsFiltered();
   const s = staff();
-  
+
   const recCount = document.getElementById("recordCount");
-  if (recCount) recCount.textContent = rows.length;
-  
+  if (recCount) recCount.textContent = rows.length.toLocaleString("id-ID");
+
+  if (pagination) {
+    pagination.classList.add("table-pagination");
+    pagination.innerHTML = "";
+  }
+
   const headers = getBibitHeaders();
-  body.innerHTML = rows.length ? rows.map(r => {
+
+  if (!rows.length) {
+    bibitTablePage = 1;
+    body.innerHTML = `<tr><td colspan="${headers.length + 1}" style="text-align:center;padding:28px;color:#7b8981">Tidak ada data untuk filter yang dipilih.</td></tr>`;
+    renderBibitChart(chartRows, y, p);
+    return;
+  }
+
+  const totalPages = Math.ceil(rows.length / BIBIT_PAGE_SIZE);
+  bibitTablePage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+
+  const startIndex = (bibitTablePage - 1) * BIBIT_PAGE_SIZE;
+  const endIndex = Math.min(startIndex + BIBIT_PAGE_SIZE, rows.length);
+  const pageRows = rows.slice(startIndex, endIndex);
+
+  body.innerHTML = pageRows.map(r => {
     const idx = all.indexOf(r);
-    const cells = r.values.map(v => `<td>${esc(formatBibitCell(v))}</td>`).join("");
+    const cells = (r.values || []).map(v => `<td>${esc(formatBibitCell(v))}</td>`).join("");
     return `<tr>${cells}<td class="action-col">${s ? `<button class="icon-btn edit-btn" onclick="openBibitModal(${idx})">✏️ Edit</button><button class="icon-btn delete-btn" onclick="deleteBibit(${idx})">🗑️ Hapus</button>` : "-"}</td></tr>`;
-  }).join("") : `<tr><td colspan="${headers.length + 1}" style="text-align:center;padding:28px;color:#7b8981">Tidak ada data untuk filter yang dipilih.</td></tr>`;
-  
+  }).join("");
+
+  if (pagination && totalPages > 1) {
+    const info = document.createElement("span");
+    info.textContent = `Menampilkan ${startIndex + 1}–${endIndex} dari ${rows.length.toLocaleString("id-ID")} data`;
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "btn btn-light";
+    prevBtn.textContent = "‹ Sebelumnya";
+    prevBtn.disabled = bibitTablePage <= 1;
+    prevBtn.addEventListener("click", () => {
+      if (bibitTablePage > 1) {
+        renderBibit(bibitTablePage - 1);
+      }
+    });
+
+    const pageInfo = document.createElement("span");
+    pageInfo.textContent = `Halaman ${bibitTablePage} dari ${totalPages}`;
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "btn btn-light";
+    nextBtn.textContent = "Berikutnya ›";
+    nextBtn.disabled = bibitTablePage >= totalPages;
+    nextBtn.addEventListener("click", () => {
+      if (bibitTablePage < totalPages) {
+        renderBibit(bibitTablePage + 1);
+      }
+    });
+
+    pagination.append(info, prevBtn, pageInfo, nextBtn);
+  }
+
   renderBibitChart(chartRows, y, p);
 }
 
@@ -7644,9 +7907,17 @@ function formatProppingPercent(value) {
   return `${(num * 100).toFixed(1).replace(/\.0$/, "")}%`;
 }
 
+// =========================================
+// PAGINATION TABEL PROPPING
+// =========================================
+
+let proppingTablePage = 1;
+const PROPPING_PAGE_SIZE = 50;
+
 
 function renderPropping(rows) {
   const tbody = document.getElementById("proppingTableBody");
+  const pagination = document.getElementById("proppingPagination");
   if (!tbody) return;
 
   const yearFilter =
@@ -7691,9 +7962,18 @@ function renderPropping(rows) {
   });
 
   const recordCount = document.getElementById("proppingRecordCount");
-  if (recordCount) recordCount.textContent = filtered.length;
+  if (recordCount) {
+    recordCount.textContent = filtered.length.toLocaleString("id-ID");
+  }
+
+  if (pagination) {
+    pagination.classList.add("table-pagination");
+    pagination.innerHTML = "";
+  }
 
   if (!filtered.length) {
+    proppingTablePage = 1;
+
     tbody.innerHTML = `
       <tr>
         <td colspan="${isPetugas ? 23 : 22}"
@@ -7705,7 +7985,18 @@ function renderPropping(rows) {
     return;
   }
 
-  tbody.innerHTML = filtered.map(row => {
+  const totalPages = Math.ceil(filtered.length / PROPPING_PAGE_SIZE);
+
+  proppingTablePage = Math.min(
+    Math.max(1, proppingTablePage),
+    totalPages
+  );
+
+  const startIndex = (proppingTablePage - 1) * PROPPING_PAGE_SIZE;
+  const endIndex = Math.min(startIndex + PROPPING_PAGE_SIZE, filtered.length);
+  const pageRows = filtered.slice(startIndex, endIndex);
+
+  tbody.innerHTML = pageRows.map(row => {
     const v = row.values || [];
 
     return `
@@ -7739,6 +8030,7 @@ function renderPropping(rows) {
               onclick="editProppingRow(${Number(row.id)})">
               ✏️ Edit
             </button>
+
             <button type="button"
               onclick="deleteProppingRow(${Number(row.id)})">
               🗑️ Hapus
@@ -7748,103 +8040,41 @@ function renderPropping(rows) {
       </tr>
     `;
   }).join("");
-}
 
+  if (pagination && totalPages > 1) {
+    const info = document.createElement("span");
+    info.textContent =
+      `Menampilkan ${startIndex + 1}–${endIndex} dari ${filtered.length.toLocaleString("id-ID")} data`;
 
-async function editProppingRow(id) {
-  if (!staff()) {
-    alert("Silakan login sebagai Petugas.");
-    return;
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "btn btn-light";
+    prevBtn.textContent = "‹ Sebelumnya";
+    prevBtn.disabled = proppingTablePage <= 1;
+    prevBtn.addEventListener("click", () => {
+      if (proppingTablePage > 1) {
+        proppingTablePage--;
+        renderPropping(rows);
+      }
+    });
+
+    const pageInfo = document.createElement("span");
+    pageInfo.textContent = `Halaman ${proppingTablePage} dari ${totalPages}`;
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "btn btn-light";
+    nextBtn.textContent = "Berikutnya ›";
+    nextBtn.disabled = proppingTablePage >= totalPages;
+    nextBtn.addEventListener("click", () => {
+      if (proppingTablePage < totalPages) {
+        proppingTablePage++;
+        renderPropping(rows);
+      }
+    });
+
+    pagination.append(info, prevBtn, pageInfo, nextBtn);
   }
-
-  const rows = await getProppingFromSupabase();
-  const row = rows.find(item => Number(item.id) === Number(id));
-
-  if (!row) {
-    alert("Data Propping tidak ditemukan.");
-    return;
-  }
-
-  const values = [...(row.values || [])];
-
-  // Form edit dibuat sesuai jumlah kolom data
-  const form = document.createElement("form");
-  form.style.cssText = `
-    position:fixed; inset:5% 5%; z-index:99999;
-    background:white; color:#222; padding:24px;
-    overflow:auto; border:1px solid #ccc; border-radius:12px;
-    box-shadow:0 8px 30px #0004;
-  `;
-
-  form.innerHTML = `
-    <h3>Edit Data Propping</h3>
-    <p>Ubah kolom yang diperlukan, lalu klik Simpan.</p>
-    <div id="proppingEditFields"></div>
-    <div style="display:flex;gap:10px;margin-top:20px;">
-      <button type="submit">💾 Simpan</button>
-      <button type="button" id="cancelProppingEdit">Batal</button>
-    </div>
-  `;
-
-  const fields = form.querySelector("#proppingEditFields");
-
-  values.forEach((value, index) => {
-    const label = document.createElement("label");
-    label.style.cssText = "display:block;margin:12px 0;";
-
-    const title = document.createElement("div");
-    title.textContent = `Kolom ${index + 1}`;
-    title.style.marginBottom = "4px";
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.name = `col_${index}`;
-    input.value = value ?? "";
-    input.style.cssText = "width:100%;box-sizing:border-box;padding:9px;";
-
-    label.append(title, input);
-    fields.appendChild(label);
-  });
-
-  document.body.appendChild(form);
-
-  form.querySelector("#cancelProppingEdit").onclick = () => form.remove();
-
-  form.onsubmit = async event => {
-    event.preventDefault();
-
-    if (!staff()) {
-      alert("Sesi Petugas tidak aktif.");
-      form.remove();
-      return;
-    }
-
-    const updatedValues = values.map((_, index) =>
-      form.elements[`col_${index}`].value
-    );
-
-    const saveButton = form.querySelector('button[type="submit"]');
-    saveButton.disabled = true;
-    saveButton.textContent = "Menyimpan...";
-
-    const { error } = await qcSupabase
-      .from("propping_data")
-      .update({ row_data: updatedValues })
-      .eq("id", id);
-
-    if (error) {
-      console.error("Gagal mengedit Propping:", error);
-      alert("Gagal menyimpan perubahan. Periksa izin UPDATE di Supabase.");
-      saveButton.disabled = false;
-      saveButton.textContent = "💾 Simpan";
-      return;
-    }
-
-    form.remove();
-    alert("Data Propping berhasil diperbarui.");
-
-    await refreshProppingAfterChange();
-  };
 }
 
 async function deleteProppingRow(id) {
@@ -9721,68 +9951,69 @@ function renderAgronomiCharts(rows) {
 // =========================================================
 
 
-function renderAgronomi(rows) {
+
+function renderAgronomi(rows, page = 1) {
   const tbody = document.getElementById("agronomiTableBody");
   const thead = document.getElementById("agronomiTableHead");
   const recordCount = document.getElementById("agronomiRecordCount");
+  const pagination = document.getElementById("agronomiPagination");
 
   if (!tbody || !thead) return;
+
+  const PAGE_SIZE = 50;
 
   tbody.innerHTML = "";
   thead.innerHTML = "";
 
+  if (pagination) pagination.innerHTML = "";
+
   if (!Array.isArray(rows) || !rows.length) {
     if (recordCount) recordCount.textContent = "0";
+
     tbody.innerHTML = `
-      <tr><td colspan="48" class="table-empty">
-        Tidak ada data Agronomi.
-      </td></tr>`;
+      <tr>
+        <td colspan="48" class="table-empty">
+          Tidak ada data Agronomi.
+        </td>
+      </tr>`;
+
     return;
   }
 
   const selectedYear =
     document.getElementById("agronomiYearFilter")?.value || "all";
+
   const selectedPG =
     document.getElementById("agronomiPGFilter")?.value || "all";
+
   const selectedWilayah =
     document.getElementById("agronomiWilayahFilter")?.value || "all";
+
   const selectedWeek =
     document.getElementById("agronomiWeekFilter")?.value || "all";
 
-    console.log("Contoh data Agronomi:", rows.slice(0, 3).map(row => ({
-  values: row.values,
-  headers: row.headers
-})));
-
-console.log("Filter dipilih:", {
-  year: selectedYear,
-  pg: selectedPG,
-  wilayah: selectedWilayah,
-  week: selectedWeek
-});
-
+  // FILTER DATA
   const filteredRows = rows.filter(row => {
     const v = row.values || [];
 
-    if (
-  String(v[9] ?? "").trim() === selectedPG &&
-  String(v[7] ?? "").trim() === selectedWilayah
-) {
-  console.log("Data PG dan Wilayah cocok:", {
-    week: v[3],
-    year: v[5],
-    pg: v[9],
-    wilayah: v[7]
-  });
-}
+    return (
+      (selectedYear === "all" ||
+        String(v[5] ?? "").trim() === selectedYear) &&
 
-    return (selectedYear === "all" || String(v[5] ?? "").trim() === selectedYear)
-      && (selectedPG === "all" || String(v[9] ?? "").trim() === selectedPG)
-      && (selectedWilayah === "all" || String(v[7] ?? "").trim() === selectedWilayah)
-      && (selectedWeek === "all" || String(v[3] ?? "").trim() === selectedWeek);
+      (selectedPG === "all" ||
+        String(v[9] ?? "").trim() === selectedPG) &&
+
+      (selectedWilayah === "all" ||
+        String(v[7] ?? "").trim() === selectedWilayah) &&
+
+      (selectedWeek === "all" ||
+        String(v[3] ?? "").trim() === selectedWeek)
+    );
   });
 
   const headers = rows[0]?.headers || [];
+
+  // HEADER TABEL
   const headerRow = document.createElement("tr");
 
   headers.forEach(header => {
@@ -9794,46 +10025,67 @@ console.log("Filter dipilih:", {
   const actionHead = document.createElement("th");
   actionHead.textContent = "Aksi";
   headerRow.appendChild(actionHead);
+
   thead.appendChild(headerRow);
 
   if (!filteredRows.length) {
     tbody.innerHTML = `
-      <tr><td colspan="${headers.length + 1}" class="table-empty">
-        Tidak ada data yang sesuai dengan filter.
-      </td></tr>`;
+      <tr>
+        <td colspan="${headers.length + 1}" class="table-empty">
+          Tidak ada data yang sesuai dengan filter.
+        </td>
+      </tr>`;
+
     if (recordCount) recordCount.textContent = "0";
+
     return;
   }
 
-  filteredRows.forEach(row => {
+  // PAGINATION
+  const totalRows = filteredRows.length;
+  const totalPages = Math.ceil(totalRows / PAGE_SIZE);
+
+  page = Math.max(1, Math.min(page, totalPages));
+
+  const startIndex = (page - 1) * PAGE_SIZE;
+  const endIndex = Math.min(startIndex + PAGE_SIZE, totalRows);
+
+  const pageRows = filteredRows.slice(startIndex, endIndex);
+
+  // TAMPILKAN JUMLAH DATA
+  if (recordCount) {
+    recordCount.textContent = totalRows.toLocaleString("id-ID");
+  }
+
+  // RENDER BARIS MENGGUNAKAN DOCUMENT FRAGMENT
+  const fragment = document.createDocumentFragment();
+
+  pageRows.forEach(row => {
     const tr = document.createElement("tr");
 
-    
-(row.values || []).forEach((value, index) => {
-  const td = document.createElement("td");
-  const format = row.formats?.[index] || "General";
+    (row.values || []).forEach((value, index) => {
+      const td = document.createElement("td");
+      const format = row.formats?.[index] || "General";
 
-  
-if (value === null || value === undefined || value === "") {
-  td.textContent = "";
-} else if (
-  typeof value === "number" &&
-  format !== "General"
-) {
-  try {
-    td.textContent = XLSX.SSF.format(format, value);
-  } catch (error) {
-    td.textContent = value;
-  }
-} else {
-  td.textContent = value;
-}
+      if (value === null || value === undefined || value === "") {
+        td.textContent = "";
+      } else if (
+        typeof value === "number" &&
+        format !== "General"
+      ) {
+        try {
+          td.textContent = XLSX.SSF.format(format, value);
+        } catch (error) {
+          td.textContent = value;
+        }
+      } else {
+        td.textContent = value;
+      }
 
+      tr.appendChild(td);
+    });
 
-  tr.appendChild(td);
-});
-
-
+    // KOLOM AKSI
     const actionTd = document.createElement("td");
     actionTd.className = "table-actions";
 
@@ -9856,11 +10108,23 @@ if (value === null || value === undefined || value === "") {
     }
 
     tr.appendChild(actionTd);
-    tbody.appendChild(tr);
+    fragment.appendChild(tr);
   });
 
-  if (recordCount) recordCount.textContent = filteredRows.length;
+  tbody.appendChild(fragment);
+
+  // TOMBOL PAGINATION
+  renderTablePagination({
+    container: pagination,
+    page,
+    totalPages,
+    startIndex,
+    endIndex,
+    totalRows,
+    onPageChange: nextPage => renderAgronomi(rows, nextPage)
+  });
 }
+
 
 
 async function editAgronomiRow(row) {
