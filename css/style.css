@@ -2557,3 +2557,37 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+#buahDefectLocationSection,
+.defect-loc-grid,
+.defect-loc-card,
+.defect-loc-cols,
+.defect-loc-col {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1100px) {
+  .defect-loc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  #buahDefectLocationSection {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .defect-loc-card {
+    padding: 10px;
+  }
+
+  /* Scroll horizontal di dalam kotak kartu saja, tidak menjebol frame HP */
+  .defect-loc-cols {
+    grid-template-columns: repeat(5, minmax(135px, 1fr));
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
