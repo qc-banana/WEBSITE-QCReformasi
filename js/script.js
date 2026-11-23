@@ -12169,8 +12169,4 @@ function renderBuahTop5DefectLocations(targetContainerId = "buahDefectLocationGr
   container.innerHTML = blocks.length
     ? blocks.join("")
     : `<div class="chart-empty">Belum ada data lokasi defect untuk filter yang dipilih.</div>`;
-
-  container.innerHTML = blocks.length
-    ? blocks.join("")
-    : `<div class="chart-empty">Belum ada data lokasi defect untuk filter yang dipilih.</div>`;
 }

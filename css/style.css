@@ -2447,37 +2447,22 @@ select {
   }
 }
 
-/* Pembungkus luar berbentuk kartu putih seperti section grafik di atasnya */
-#buahDefectLocationSection {
-  background: #ffffff;
-  border: 1px solid #dce8df;
-  border-radius: 16px;
-  padding: 20px 24px;
-  margin-top: 20px;
-  box-shadow: 0 2px 10px rgba(18, 62, 43, 0.04);
+#buahDefectLocationSection,
+.defect-loc-grid,
+.defect-loc-card,
+.defect-loc-cols,
+.defect-loc-col {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
-#buahDefectLocationSection .card-header {
-  margin-bottom: 16px;
-}
-
-#buahDefectLocationSection .card-header h2 {
-  margin: 0 0 4px;
-  font-size: 20px;
-  color: #183026;
-}
-
-#buahDefectLocationSection .card-header .subtitle {
-  margin: 0;
-  font-size: 13px;
-  color: #64746b;
-}
-
-/* Default 2 kolom untuk Semua PG */
+/* Default 2 kolom untuk Semua PG di layar besar */
 .defect-loc-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  margin-top: 16px;
 }
 
 /* Saat filter 1 PG dipilih -> penuh 1 kolom, tanpa ruang kosong */
@@ -2486,10 +2471,10 @@ select {
 }
 
 .defect-loc-card {
-  border: 1px solid #e2ebe5;
-  border-radius: 12px;
+  border: 1px solid var(--border, #e2ebe5);
+  border-radius: 14px;
   padding: 14px;
-  background: #fcfdfc;
+  background: #ffffff;
 }
 
 .defect-loc-topbar {
@@ -2508,19 +2493,17 @@ select {
   font-size: 13px;
 }
 
-/* 5 kolom defect otomatis menyesuaikan lebar */
+/* 5 kolom defect di desktop */
 .defect-loc-cols {
   display: grid;
-  grid-template-columns: repeat(5, minmax(120px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 4px;
 }
 
 .defect-loc-col {
   border: 1px solid #e2e8e4;
   border-radius: 8px;
-  background: #ffffff;
+  background: #fcfdfc;
   overflow: hidden;
 }
 
@@ -2552,42 +2535,26 @@ select {
   font-weight: 600;
 }
 
+/* Tablet / layar sedang */
 @media (max-width: 1100px) {
   .defect-loc-grid {
     grid-template-columns: 1fr;
   }
 }
 
-#buahDefectLocationSection,
-.defect-loc-grid,
-.defect-loc-card,
-.defect-loc-cols,
-.defect-loc-col {
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-@media (max-width: 1100px) {
-  .defect-loc-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
+/* HP: 2 kolom per baris agar muat rapi tanpa melebar keluar frame */
 @media (max-width: 768px) {
-  #buahDefectLocationSection {
-    padding: 14px;
-    border-radius: 12px;
+  .defect-loc-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .defect-loc-card {
     padding: 10px;
   }
 
-  /* Scroll horizontal di dalam kotak kartu saja, tidak menjebol frame HP */
   .defect-loc-cols {
-    grid-template-columns: repeat(5, minmax(135px, 1fr));
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 }
