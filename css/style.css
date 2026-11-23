@@ -2376,3 +2376,22 @@ select {
   color: #7b8981;
   border-color: #dfe8e2;
 }
+
+@media (max-width: 600px) {
+  .table-pagination {
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    padding: 12px 8px;
+  }
+
+  .table-pagination > span:first-child {
+    width: 100%;
+    font-size: 12px;
+  }
+
+  .table-pagination .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
