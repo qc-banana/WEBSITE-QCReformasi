@@ -2395,3 +2395,165 @@ select {
     font-size: 12px;
   }
 }
+
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-top: 10px;
+  background: var(--white, #ffffff);
+  border: 1px solid var(--border, #dce5df);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--text-muted, #5c6b62);
+}
+
+.table-pagination > span:first-child {
+  margin-right: auto;
+}
+
+.table-pagination .pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-pagination .pagination-page-info {
+  padding: 0 4px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .table-pagination {
+    justify-content: center;
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .table-pagination > span:first-child {
+    width: 100%;
+    margin-right: 0;
+    text-align: center;
+    font-size: 12px;
+  }
+
+  .table-pagination .btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
+
+/* Pembungkus luar berbentuk kartu putih seperti section grafik di atasnya */
+#buahDefectLocationSection {
+  background: #ffffff;
+  border: 1px solid #dce8df;
+  border-radius: 16px;
+  padding: 20px 24px;
+  margin-top: 20px;
+  box-shadow: 0 2px 10px rgba(18, 62, 43, 0.04);
+}
+
+#buahDefectLocationSection .card-header {
+  margin-bottom: 16px;
+}
+
+#buahDefectLocationSection .card-header h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  color: #183026;
+}
+
+#buahDefectLocationSection .card-header .subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: #64746b;
+}
+
+/* Default 2 kolom untuk Semua PG */
+.defect-loc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Saat filter 1 PG dipilih -> penuh 1 kolom, tanpa ruang kosong */
+.defect-loc-grid.single-pg {
+  grid-template-columns: 1fr;
+}
+
+.defect-loc-card {
+  border: 1px solid #e2ebe5;
+  border-radius: 12px;
+  padding: 14px;
+  background: #fcfdfc;
+}
+
+.defect-loc-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.defect-loc-week {
+  background: #fff3cd;
+  color: #183026;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+/* 5 kolom defect otomatis menyesuaikan lebar */
+.defect-loc-cols {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr));
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.defect-loc-col {
+  border: 1px solid #e2e8e4;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.defect-loc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  background: #eef4f0;
+  padding: 7px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #123e2b;
+  border-bottom: 1px solid #d5e0d9;
+}
+
+.defect-loc-col table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.defect-loc-col td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #f0f4f1;
+}
+
+.defect-loc-col td:last-child {
+  text-align: right;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .defect-loc-grid {
+    grid-template-columns: 1fr;
+  }
+}

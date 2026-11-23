@@ -2295,6 +2295,7 @@ async function loadBuah10mgFromSupabase() {
   renderBuah10mg();
   renderBuahProgressChart();
   renderBuahTop5DefectChart();
+  renderBuahTop5DefectLocations();
 }
 
 
@@ -2698,6 +2699,7 @@ async function setupBuah10mg() {
     renderBuah10mg();
     renderBuahProgressChart();
     renderBuahTop5DefectChart();
+    renderBuahTop5DefectLocations();
 
   });
 
@@ -2706,6 +2708,7 @@ async function setupBuah10mg() {
     renderBuah10mg();
     renderBuahProgressChart();
     renderBuahTop5DefectChart();
+    renderBuahTop5DefectLocations();
   });
 
   // Event listener untuk Filter Turunan Tabel (Wilayah, Lokasi, Week)
@@ -2726,6 +2729,7 @@ async function setupBuah10mg() {
 
     updateBuah10mgCascadingFilters();
     renderBuah10mg();
+    renderBuahTop5DefectLocations();
   });
 
   // Tombol Reset Filter Khusus Tabel (Wilayah, Lokasi, Week)
@@ -12025,3 +12029,148 @@ async function deleteBuah10mgRow(id) {
   }
 }
 
+function computeBuahTop5DefectLocations(pgName, selectedYear = "all") {
+  if (!buah10mgHeaders.length || !Array.isArray(buah10mgRows)) return null;
+
+  const yearIdx = buah10mgColumnIndex(buah10mgHeaders, "Tahun");
+  const pgIdx = buah10mgColumnIndex(buah10mgHeaders, "PG");
+  const lokasiIdx = buah10mgColumnIndex(buah10mgHeaders, "Lokasi");
+  const weekIdx = buah10mgColumnIndex(buah10mgHeaders, "Week Aktual") >= 0
+    ? buah10mgColumnIndex(buah10mgHeaders, "Week Aktual")
+    : buah10mgColumnIndex(buah10mgHeaders, "Week");
+  const handIdx = buah10mgHeaders.findIndex(h =>
+    String(h ?? "").trim().toLowerCase().includes("jumlah hand")
+  );
+
+  const defectCols = buah10mgHeaders
+    .map((h, idx) => ({
+      idx,
+      rawHeader: String(h ?? "").trim(),
+      label: String(h ?? "").trim().replace(/^%\s*TOTAL\s*DEFECT-\s*/i, "")
+    }))
+    .filter(item => item.rawHeader.toUpperCase().startsWith("% TOTAL DEFECT-"));
+
+  if (!defectCols.length || handIdx < 0 || weekIdx < 0 || pgIdx < 0 || lokasiIdx < 0) {
+    return null;
+  }
+
+  const pgRows = buah10mgRows.filter(row => {
+    const v = row.values || [];
+    const pgOk = String(v[pgIdx] ?? "").trim() === pgName;
+    const yearOk = selectedYear === "all" || yearIdx < 0 || String(v[yearIdx] ?? "").trim() === selectedYear;
+    return pgOk && yearOk && parseBuahCount(v[handIdx]) > 0;
+  });
+
+  if (!pgRows.length) return null;
+
+  const weekMap = new Map();
+  pgRows.forEach(row => {
+    const wkStr = String(row.values?.[weekIdx] ?? "").trim();
+    const sortKey = parseBuahWeekKey(wkStr);
+    if (wkStr && sortKey !== null && !weekMap.has(wkStr)) {
+      weekMap.set(wkStr, sortKey);
+    }
+  });
+
+  const sortedWeeks = [...weekMap.entries()].sort((a, b) => a[1] - b[1]);
+  const latestWeek = sortedWeeks[sortedWeeks.length - 1]?.[0];
+  if (!latestWeek) return null;
+
+  const latestRows = pgRows.filter(
+    r => String(r.values?.[weekIdx] ?? "").trim() === latestWeek
+  );
+  const totalHandLatest = latestRows.reduce(
+    (acc, r) => acc + parseBuahCount(r.values?.[handIdx]),
+    0
+  );
+
+  const top5Defects = defectCols
+    .map(col => {
+      const wSum = latestRows.reduce(
+        (acc, r) => acc + (parseBuahPct(r.values?.[col.idx]) * parseBuahCount(r.values?.[handIdx])),
+        0
+      );
+      const avgPct = totalHandLatest > 0 ? (wSum / totalHandLatest) * 100 : 0;
+      return { ...col, avgPct };
+    })
+    .sort((a, b) => b.avgPct - a.avgPct)
+    .slice(0, 5);
+
+  const details = top5Defects.map(defect => {
+    const byLokasi = new Map();
+
+    latestRows.forEach(r => {
+      const lokasi = String(r.values?.[lokasiIdx] ?? "").trim();
+      if (!lokasi) return;
+      const hand = parseBuahCount(r.values?.[handIdx]);
+      const pct = parseBuahPct(r.values?.[defect.idx]);
+      if (!byLokasi.has(lokasi)) byLokasi.set(lokasi, { wSum: 0, handSum: 0 });
+      const cur = byLokasi.get(lokasi);
+      cur.wSum += pct * hand;
+      cur.handSum += hand;
+    });
+
+    const locations = [...byLokasi.entries()]
+      .map(([lokasi, agg]) => ({
+        lokasi,
+        pct: agg.handSum > 0 ? (agg.wSum / agg.handSum) * 100 : 0
+      }))
+      .filter(item => item.pct > 0) // "yang 0 jangan dimasukin"
+      .sort((a, b) => b.pct - a.pct); // terbesar ke terkecil
+
+    return {
+      defect: defect.label,
+      locations
+    };
+  });
+
+  return { latestWeek, details };
+}
+
+function renderBuahTop5DefectLocations(targetContainerId = "buahDefectLocationGrid") {
+  const container = document.getElementById(targetContainerId);
+  if (!container) return;
+
+  const selectedYear = document.getElementById("yearFilter")?.value || "all";
+  const selectedPG = document.getElementById("regionFilter")?.value || "all";
+  const pgList = selectedPG === "all" ? ["PG1", "PG2", "PG3", "PG4"] : [selectedPG];
+
+  const blocks = pgList.map(pg => {
+    const res = computeBuahTop5DefectLocations(pg, selectedYear);
+    if (!res) return "";
+
+    const colsHtml = res.details.map(item => {
+      const rowsHtml = item.locations.length
+        ? item.locations.map(loc =>
+            `<tr><td>${esc(loc.lokasi)}</td><td>${Math.round(loc.pct)}%</td></tr>`
+          ).join("")
+        : `<tr><td colspan="2" style="text-align:center;color:#7b8981;">Tidak ada (&gt;0%)</td></tr>`;
+
+      return `
+        <div class="defect-loc-col">
+          <div class="defect-loc-head"><span>Lokasi</span><span>${esc(item.defect)}</span></div>
+          <table><tbody>${rowsHtml}</tbody></table>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="defect-loc-card">
+        <div class="defect-loc-topbar">
+          <span class="defect-loc-week">${esc(res.latestWeek)}</span>
+          <strong>${esc(pg)}</strong>
+        </div>
+        <div class="defect-loc-cols">${colsHtml}</div>
+      </div>
+    `;
+  }).filter(Boolean);
+
+  container.classList.toggle("single-pg", blocks.length === 1);
+  container.innerHTML = blocks.length
+    ? blocks.join("")
+    : `<div class="chart-empty">Belum ada data lokasi defect untuk filter yang dipilih.</div>`;
+
+  container.innerHTML = blocks.length
+    ? blocks.join("")
+    : `<div class="chart-empty">Belum ada data lokasi defect untuk filter yang dipilih.</div>`;
+}
