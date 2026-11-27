@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+  <title>Calibration Hand Atas PG 3 - QC Banana</title>
+
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/calibration.css">
+
+  <!-- Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body data-page="calibration" data-pg="PG 3">
+
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside id="sidebar" class="sidebar">
+
+    <div class="brand">
+      <img src="../images/logoGGF.webp" class="banana-icon" alt="Banana">
+      <div>
+        <strong>QC Banana Reformasi</strong>
+        <span>Quality Control</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="../index.html" class="nav-link">🏠 <span>Dashboard</span></a>
+    <div class="nav-section-title">
+        📈 ANALISIS GABUNGAN DATA QC
+      </div>
+
+      <a href="kebersihan-buah.html" class="nav-link">
+        🍌 <span>Kebersihan Buah Incoming vs Buah 20 MG</span>
+      </a>
+
+      <a href="recovery-a.html" class="nav-link">
+        📈 <span>Progress Potensi Recovery A dan Aktual Recovery A</span>
+      </a>
+
+      <div class="nav-section-title">📊 DATA QC PLANTATION</div>
+      <a href="bibit.html" class="nav-link">🌱 <span>Pengamatan Bibit</span></a>
+      <a href="agronomi.html" class="nav-link">🌿 <span>Agronomi</span></a>
+      <a href="bud-injection.html" class="nav-link">💉 <span>Bud Injection</span></a>
+      <a href="propping.html" class="nav-link">🎍 <span>Propping</span></a>
+      <a href="buah-10mg.html" class="nav-link">🍌 <span>Buah 10 MG Shooting</span></a>
+
+      <div class="nav-section-title">📊 DATA QC PH</div>
+      <div class="calibration-sidebar-group">
+        <button type="button" class="calibration-sidebar-title"
+          id="calibrationSidebarToggle" aria-expanded="false">
+          <span>📏 Calibration Hand Atas</span>
+          <span class="calibration-sidebar-arrow">⌄</span>
+        </button>
+        <div class="calibration-sidebar-submenu" id="calibrationSidebarSubmenu">
+          <a href="pg1.html" class="nav-link">PG 1</a>
+          <a href="pg2.html" class="nav-link">PG 2</a>
+          <a href="pg3.html" class="nav-link">PG 3</a>
+          <a href="pg4.html" class="nav-link">PG 4</a>
+        </div>
+      </div>
+      <a href="incoming-by-hand.html" class="nav-link">📥 <span>Incoming by Hand</span></a>
+      <a href="data-produksi.html" class="nav-link">🏭 <span>Data Produksi</span></a>
+    </nav>
+
+    <div class="sidebar-bottom">
+
+      <div id="sidebarUserStatus" class="user-status">
+        <span>👤</span>
+        <span>Pengunjung</span>
+      </div>
+
+      <button id="sidebarLoginBtn" class="btn btn-primary btn-full">
+        🔐 Login Petugas
+      </button>
+
+      <button id="sidebarLogoutBtn" class="btn btn-danger btn-full hidden">
+        ↪ Logout
+      </button>
+
+    </div>
+
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main-content">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+
+      <button id="menuToggle" class="menu-toggle">
+        ☰
+      </button>
+
+      <div class="topbar-title">
+        <span class="eyebrow">DATA QUALITY CONTROL</span>
+        <h1>QC Banana Plantation</h1>
+      </div>
+
+      <div class="topbar-actions">
+
+        <div id="topUserStatus" class="status-pill">
+          👤 Pengunjung
+        </div>
+
+        <button id="loginBtn" class="btn btn-primary">
+          🔐 Login Petugas
+        </button>
+
+        <button id="logoutBtn" class="btn btn-danger hidden">
+          ↪ Logout
+        </button>
+
+      </div>
+
+    </header>
+
+    <!-- ================= PAGE HEADER ================= -->
+    <section class="page-header">
+
+      <div>
+
+        <span class="eyebrow">
+          DATA QC / CALIBRATION HAND ATAS / PG 3
+        </span>
+
+        <h2>
+          📏 Calibration Hand Atas PG 3
+        </h2>
+
+        <p>
+          Monitoring hasil Calibration Hand Atas untuk seluruh PH
+          yang termasuk dalam PG 3.
+        </p>
+
+      </div>
+
+      <div class="page-actions">
+
+        <button
+          id="calibrationUploadBtn"
+          class="btn btn-light staff-only hidden">
+          📤 Upload Excel
+        </button>
+
+        <input
+          id="calibrationExcelInput"
+          class="hidden"
+          type="file"
+          accept=".xlsx,.xls">
+
+        <button
+          id="calibrationAddBtn"
+          class="btn btn-primary staff-only hidden">
+          ＋ Input Manual
+        </button>
+
+      </div>
+
+    </section>
+
+    <!-- ================= FILTER GRAFIK BERSAMA ================= -->
+    <section class="filter-bar calibration-filter-bar">
+
+    <div class="filter-group">
+        <label for="calibrationChartYearFilter">📅 TAHUN</label>
+        <select id="calibrationChartYearFilter">
+        <option value="all">Semua Tahun</option>
+        </select>
+    </div>
+
+    <div class="filter-group">
+        <label for="calibrationChartPHSelect">🏭 PILIH PH</label>
+        <select id="calibrationChartPHSelect">
+        <!-- Diisi otomatis oleh JavaScript -->
+        </select>
+    </div>
+
+    <button
+        type="button"
+        id="calibrationChartReset"
+        class="btn filter-reset">
+        ↻ Reset Grafik
+    </button>
+
+    </section>
+
+
+    <!-- ================= GRAFIK PG ================= -->
+    <section class="calibration-chart-panel panel">
+
+      <div class="panel-header chart-header">
+
+        <div>
+          <span class="eyebrow">VISUALISASI CALIBRATION</span>
+
+          <h2>📊 Grafik Calibration PG 3</h2>
+
+          <p>
+            Persentase UC, Good Call, dan OC dari gabungan
+            seluruh PH yang berada di PG 3.
+          </p>
+        </div>
+
+        <div class="chart-filter-info">
+          Filter:
+          <b id="calibrationPGFilterInfo">Semua Tahun</b>
+        </div>
+
+      </div>
+
+      <div class="calibration-chart-card">
+
+        <div class="chart-card-title">
+          <h3>Persentase Calibration PG 3</h3>
+        </div>
+
+        <div class="calibration-chart-wrap">
+          <canvas id="calibrationPGChart"></canvas>
+        </div>
+
+        <div id="calibrationPGEmpty" class="calibration-empty" style="display:none;">
+          Belum ada data untuk ditampilkan.
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ================= GRAFIK PH ================= -->
+    <section class="calibration-chart-panel panel">
+
+      <div class="panel-header chart-header">
+
+        <div>
+          <span class="eyebrow">VISUALISASI CALIBRATION</span>
+
+          <h2>📊 Grafik Calibration per PH</h2>
+
+          <p>
+            Persentase UC, Good Call, dan OC berdasarkan PH
+            yang dipilih.
+          </p>
+        </div>
+
+        <div class="chart-filter-info">
+        Filter:
+        <b id="calibrationPHFilterInfo">Semua Tahun • Semua PH</b>
+        </div>
+
+      </div>
+
+
+      <div class="calibration-chart-card">
+
+        <div class="chart-card-title">
+          <h3 id="calibrationPHChartTitle">Persentase Calibration PH</h3>
+          <p>Perbandingan UC, Good Call, dan OC per Week</p>
+        </div>
+
+        <div class="calibration-chart-wrap">
+          <canvas id="calibrationPHChart"></canvas>
+        </div>
+
+        <div id="calibrationPHEmpty" class="calibration-empty" style="display:none;">
+          Belum ada data untuk PH dan tahun yang dipilih.
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ================= TABEL DATA ================= -->
+    <section class="table-panel">
+
+      <div class="table-toolbar">
+
+        <div class="table-note">
+          <b>Data Calibration Hand Atas PG 3</b>
+          <br>
+          Filter berikut hanya memengaruhi tabel dan tidak mengubah grafik.
+        </div>
+
+        <div class="table-note">
+          <b id="calibrationRecordCount">0</b>
+          data tampil
+        </div>
+
+      </div>
+
+      <!-- FILTER TABEL -->
+      <section class="filter-bar calibration-table-filters">
+
+        <div class="filter-group">
+          <label for="calibrationWilayahFilter">📍 WILAYAH</label>
+          <select id="calibrationWilayahFilter">
+            <option value="all">Semua Wilayah</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="calibrationLokasiFilter">📍 LOKASI</label>
+          <select id="calibrationLokasiFilter">
+            <option value="all">Semua Lokasi</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="calibrationStatusFilter">📋 STATUS</label>
+          <select id="calibrationStatusFilter">
+            <option value="all">Semua Status</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="calibrationPHFilter">🏭 PH</label>
+          <select id="calibrationPHFilter">
+            <option value="all">Semua PH</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="calibrationWeekFilter">🗓️ WEEK</label>
+          <select id="calibrationWeekFilter">
+            <option value="all">Semua Week</option>
+          </select>
+        </div>
+
+        <button id="calibrationTableReset" class="btn filter-reset">
+          ↻ Reset
+        </button>
+
+      </section>
+
+      <!-- TABEL -->
+      <div class="table-wrap">
+
+        <table class="data-table calibration-table">
+
+          <thead id="calibrationTableHead">
+            <tr>
+              <th>Wilayah</th>
+              <th>PG</th>
+              <th>Clone</th>
+              <th>Mandor Panen</th>
+              <th>Lokasi</th>
+              <th>Status</th>
+              <th>Tanggal</th>
+              <th>Week</th>
+              <th>Bulan</th>
+              <th>PH</th>
+              <th>Umur</th>
+              <th>≤35</th>
+              <th>36</th>
+              <th>37</th>
+              <th>38</th>
+              <th>39</th>
+              <th>40</th>
+              <th>41</th>
+              <th>42</th>
+              <th>43</th>
+              <th>44</th>
+              <th>45</th>
+              <th>46</th>
+              <th>47</th>
+              <th>48</th>
+              <th>49</th>
+              <th>50</th>
+              <th>≥51</th>
+              <th>Total</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+
+          <tbody id="calibrationTableBody">
+
+            <tr>
+              <td colspan="30" style="text-align:center;padding:30px;">
+                Memuat data Calibration Hand Atas...
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <div id="calibrationPagination" class="table-pagination"></div>
+
+    </section>
+
+    <!-- ================= CATATAN ================= -->
+    <section class="bibit-note panel">
+
+      <div class="panel-header">
+        <span class="eyebrow">CATATAN</span>
+        <h2>Informasi Calibration Hand Atas</h2>
+      </div>
+
+      <p>
+        Klasifikasi ukuran:
+        <b>UC</b> untuk ukuran ≤42,
+        <b>Good Call</b> untuk ukuran 43–46,
+        dan <b>OC</b> untuk ukuran ≥47.
+        Persentase dihitung berdasarkan total seluruh ukuran.
+      </p>
+
+    </section>
+
+    <footer class="footer">
+      QC Banana • Calibration Hand Atas PG 3
+    </footer>
+
+  </main>
+
+  <!-- ================= LOGIN MODAL ================= -->
+  <div id="loginModal" class="modal hidden">
+
+    <div class="modal-backdrop" data-close-login></div>
+
+    <div class="modal-dialog">
+
+      <button class="modal-close" data-close-login>×</button>
+
+      <div class="modal-icon">🔐</div>
+
+      <h2>Login Petugas</h2>
+
+      <p>
+        Masuk untuk mendapatkan akses tambah, edit, hapus,
+        dan upload data.
+      </p>
+
+      <form id="loginForm">
+
+        <label>Username</label>
+        <input id="username" required>
+
+        <label>Password</label>
+        <input id="password" type="password" required>
+
+        <div id="loginError" class="form-error hidden"></div>
+
+        <button class="btn btn-primary btn-full" type="submit">
+          Login
+        </button>
+
+      </form>
+
+    </div>
+
+  </div>
+
+  <!-- ================= DATA MODAL ================= -->
+  <div id="calibrationDataModal" class="modal hidden">
+
+    <div class="modal-backdrop" data-close-calibration></div>
+
+    <div class="modal-dialog modal-large">
+
+      <button class="modal-close" data-close-calibration>×</button>
+
+      <div class="modal-icon">📝</div>
+
+      <h2 id="calibrationModalTitle">Input Manual Calibration</h2>
+
+      <p>Isi data pengamatan Calibration Hand Atas PG 3.</p>
+
+      <form id="calibrationForm">
+
+        <input type="hidden" id="calibrationEditId">
+
+        <div id="calibrationFormFields" class="form-block">
+          <!-- Form dibuat melalui JavaScript -->
+        </div>
+
+        <button class="btn btn-primary btn-full" type="submit">
+          💾 Simpan Data
+        </button>
+
+      </form>
+
+    </div>
+
+  </div>
+
+  <!-- SCRIPT -->
+  <script src="../js/script.js"></script>
+  <script src="../js/calibration.js"></script>
+
+</body>
+</html>

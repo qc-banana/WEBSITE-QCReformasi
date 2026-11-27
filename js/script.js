@@ -17,6 +17,9 @@ const qcSupabase = window.supabase
     )
   : null;
 
+const STAFF_EMAIL = "qcbananaplantation@gmail.com";
+const STAFF_UID = "7482e749-d805-491d-a7c8-936778b71aa9";
+
 const configs = {
   bibit: {
     title: "Pengamatan Bibit",
@@ -88,15 +91,14 @@ const bibitSeed = [
   {id:5,pengamat:"Dinda",pg:"PG2",lokasi:"A01",week:10,bulan:"September",tahun:2026,qty:"15.250",ht:"0,05%",bt:"0,00%",mt:"0,00%",virus:"0,02%",mbug:"0,00%",cabut:"0,00%",tidakSegar:"0,10%",patah:"0,01%",h15:"0,00%",h30:"0,00%",sehat:"99,0%",reject:"1,00%",kelas:"S-B",k15:"20%",k20:"60%",k25:"20%",rataTinggi:21.4,score:91,rasioKurang:"0%",rasioLebih:"100%",girth:6.8,rasio:0.34}
 ];
 
+let currentStaff = false;
+
 function staff() {
-  return localStorage.getItem(LOGIN_KEY) === "true";
+  return currentStaff;
 }
 
-function setStaff(v) {
-  v
-    ? localStorage.setItem(LOGIN_KEY, "true")
-    : localStorage.removeItem(LOGIN_KEY);
-
+function setStaff(value) {
+  currentStaff = value === true;
   updateProppingDocumentationUploadButton();
 }
 
@@ -376,9 +378,20 @@ function closeLogin() {
   document.getElementById("loginModal")?.classList.add("hidden");
 }
 
-function logout() {
+async function logout() {
+  if (!qcSupabase) return;
+
+  const { error } = await qcSupabase.auth.signOut();
+
+  if (error) {
+    console.error("Logout gagal:", error);
+    alert("Gagal logout. Silakan coba lagi.");
+    return;
+  }
+
   setStaff(false);
   updateUI();
+
   location.reload();
 }
 
@@ -4710,34 +4723,117 @@ function latestGenericCount(k, y) {
   return 0;
 }
 
-function setupAuth() {
-  document.querySelectorAll("#loginBtn,#heroLoginBtn,#sidebarLoginBtn").forEach(e => e.onclick = openLogin);
-  document.querySelectorAll("#logoutBtn,#sidebarLogoutBtn").forEach(e => e.onclick = logout);
-  document.querySelectorAll("[data-close-login]").forEach(e => e.onclick = closeLogin);
-  
-  const lf = document.getElementById("loginForm");
-  if (lf) {
-    lf.onsubmit = e => {
+async function setupAuth() {
+  if (!qcSupabase) {
+    console.error("Supabase belum terhubung.");
+    return;
+  }
+
+  // Tombol buka login
+  document.querySelectorAll(
+    "#loginBtn, #heroLoginBtn, #sidebarLoginBtn"
+  ).forEach((el) => {
+    el.onclick = openLogin;
+  });
+
+  // Tombol logout
+  document.querySelectorAll(
+    "#logoutBtn, #sidebarLogoutBtn"
+  ).forEach((el) => {
+    el.onclick = logout;
+  });
+
+  // Tombol tutup modal
+  document.querySelectorAll("[data-close-login]").forEach((el) => {
+    el.onclick = closeLogin;
+  });
+
+  const loginForm = document.getElementById("loginForm");
+
+  if (loginForm) {
+    loginForm.onsubmit = async (e) => {
       e.preventDefault();
-      const u = document.getElementById("username").value.trim();
-      const p = document.getElementById("password").value;
-      const er = document.getElementById("loginError");
-      if (u === "petugas" && p === "qcbanana") {
+
+      const email = document
+      .getElementById("username")
+      .value.trim()
+      .toLowerCase();
+
+      const password = document
+        .getElementById("password")
+        .value;
+
+      const errorBox = document.getElementById("loginError");
+      const submitButton = loginForm.querySelector(
+        'button[type="submit"], button:not([type])'
+      );
+
+      if (errorBox) {
+        errorBox.textContent = "";
+        errorBox.classList.add("hidden");
+      }
+
+      if (submitButton) submitButton.disabled = true;
+
+      try {
+        const { data, error } =
+          await qcSupabase.auth.signInWithPassword({
+            email: email,
+            password: password
+          });
+
+        if (error) throw error;
+
+        // Pastikan akun yang login adalah akun petugas
+        if (data.user?.id !== STAFF_UID) {
+          await qcSupabase.auth.signOut();
+
+          throw new Error("Akun ini tidak memiliki akses petugas.");
+        }
+
         setStaff(true);
-        closeLogin();
-        lf.reset();
         updateUI();
+        closeLogin();
+        loginForm.reset();
+
         renderGeneric();
         renderBibit();
         dashboard();
-      } else {
-        if (er) {
-          er.textContent = "Username atau password salah.";
-          er.classList.remove("hidden");
+
+      } catch (error) {
+        console.error("Login gagal:", error);
+
+        if (errorBox) {
+          errorBox.textContent =
+            "Login gagal. Periksa username dan password.";
+          errorBox.classList.remove("hidden");
         }
+
+      } finally {
+        if (submitButton) submitButton.disabled = false;
       }
     };
   }
+
+  // Pantau perubahan sesi Supabase
+  qcSupabase.auth.onAuthStateChange((_event, session) => {
+    const isStaff = session?.user?.id === STAFF_UID;
+
+    setStaff(isStaff);
+    updateUI();
+  });
+
+  // Periksa sesi saat halaman dibuka
+  const { data, error } = await qcSupabase.auth.getSession();
+
+  if (error) {
+    console.error("Gagal memeriksa sesi:", error);
+  }
+
+  const isStaff = data?.session?.user?.id === STAFF_UID;
+
+  setStaff(isStaff);
+  updateUI();
 }
 
 function setupSidebar() {
@@ -4802,6 +4898,7 @@ async function getBIFromSupabase() {
 
 document.addEventListener("DOMContentLoaded", async () => {
   setupSidebar();
+  setupCalibrationSidebar();
   setupAuth();
   updateUI();
 
@@ -4815,6 +4912,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupBuah10mg();
   } else if (pageKey() === "bud") {
     setupBI();
+  } else if (document.body.dataset.page === "calibration") {
+    setupCalibration();
   } else {
     setupGeneric();
   }
@@ -12169,4 +12268,16 @@ function renderBuahTop5DefectLocations(targetContainerId = "buahDefectLocationGr
   container.innerHTML = blocks.length
     ? blocks.join("")
     : `<div class="chart-empty">Belum ada data lokasi defect untuk filter yang dipilih.</div>`;
+}
+
+function setupCalibrationSidebar() {
+  const toggle = document.getElementById("calibrationSidebarToggle");
+  const group = toggle?.closest(".calibration-sidebar-group");
+
+  if (!toggle || !group) return;
+
+  toggle.addEventListener("click", () => {
+    const isOpen = group.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", isOpen);
+  });
 }

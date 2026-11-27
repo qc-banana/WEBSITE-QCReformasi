@@ -1,0 +1,748 @@
+
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+  <title>Incoming by Hand - QC Banana</title>
+
+  <link rel="stylesheet" href="../css/style.css">
+
+  <!-- Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+
+<body data-page="incoming-by-hand">
+
+  <!-- ================= SIDEBAR ================= -->
+
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <aside id="sidebar" class="sidebar">
+
+    <div class="brand">
+
+      <img src="../images/logoGGF.webp" class="banana-icon" alt="Banana">
+
+      <div>
+        <strong>QC Banana Reformasi</strong>
+        <span>Quality Control</span>
+      </div>
+
+    </div>
+
+    <nav class="sidebar-nav">
+
+      <a href="../index.html" class="nav-link">
+        🏠 <span>Dashboard</span>
+      </a>
+
+      <div class="nav-section-title">
+        📈 ANALISIS GABUNGAN DATA QC
+      </div>
+
+      <a href="kebersihan-buah.html" class="nav-link">
+        🍌 <span>Kebersihan Buah Incoming vs Buah 20 MG</span>
+      </a>
+
+      <a href="recovery-a.html" class="nav-link">
+        📈 <span>Progress Potensi Recovery A dan Aktual Recovery A</span>
+      </a>
+
+      <div class="nav-section-title">
+        📊 DATA QC PLANTATION
+      </div>
+
+      <a href="bibit.html" class="nav-link">
+        🌱 <span>Pengamatan Bibit</span>
+      </a>
+
+      <a href="agronomi.html" class="nav-link">
+        🌿 <span>Agronomi</span>
+      </a>
+
+      <a href="bud-injection.html" class="nav-link">
+        💉 <span>Bud Injection</span>
+      </a>
+
+      <a href="propping.html" class="nav-link">
+        🎍 <span>Propping</span>
+      </a>
+
+      <a href="buah-10mg.html" class="nav-link">
+        🍌 <span>Buah 10 MG Shooting</span>
+      </a>
+
+      <div class="nav-section-title">
+        📊 DATA QC PH
+      </div>
+
+      <div class="calibration-sidebar-group">
+
+        <button
+          type="button"
+          class="calibration-sidebar-title"
+          id="calibrationSidebarToggle"
+          aria-expanded="false">
+
+          <span>📏 Calibration Hand Atas</span>
+          <span class="calibration-sidebar-arrow">⌄</span>
+
+        </button>
+
+        <div
+          class="calibration-sidebar-submenu"
+          id="calibrationSidebarSubmenu">
+
+          <a href="pg1.html" class="nav-link">PG 1</a>
+          <a href="pg2.html" class="nav-link">PG 2</a>
+          <a href="pg3.html" class="nav-link">PG 3</a>
+          <a href="pg4.html" class="nav-link">PG 4</a>
+
+        </div>
+
+      </div>
+
+      <a href="incoming-by-hand.html" class="nav-link active">
+        📥 <span>Incoming by Hand</span>
+      </a>
+
+      <a href="data-produksi.html" class="nav-link">
+        🏭 <span>Data Produksi</span>
+      </a>
+
+    </nav>
+
+    <!-- STATUS PETUGAS -->
+
+    <div class="sidebar-bottom">
+
+      <div id="sidebarUserStatus" class="user-status">
+        <span>👤</span>
+        <span>Pengunjung</span>
+      </div>
+
+      <button
+        id="sidebarLoginBtn"
+        class="btn btn-primary btn-full">
+        🔐 Login Petugas
+      </button>
+
+      <button
+        id="sidebarLogoutBtn"
+        class="btn btn-danger btn-full hidden">
+        ↪ Logout
+      </button>
+
+    </div>
+
+  </aside>
+
+
+  <!-- ================= MAIN ================= -->
+
+  <main class="main-content">
+
+    <!-- TOPBAR -->
+
+    <header class="topbar">
+
+      <button
+        id="menuToggle"
+        class="menu-toggle">
+        ☰
+      </button>
+
+      <div class="topbar-title">
+
+        <span class="eyebrow">
+          DATA QUALITY CONTROL
+        </span>
+
+        <h1>
+          QC Banana Plantation
+        </h1>
+
+      </div>
+
+      <div class="topbar-actions">
+
+        <div
+          id="topUserStatus"
+          class="status-pill">
+          👤 Pengunjung
+        </div>
+
+        <button
+          id="loginBtn"
+          class="btn btn-primary">
+          🔐 Login Petugas
+        </button>
+
+        <button
+          id="logoutBtn"
+          class="btn btn-danger hidden">
+          ↪ Logout
+        </button>
+
+      </div>
+
+    </header>
+
+
+    <!-- ================= PAGE HEADER ================= -->
+
+    <section class="page-header">
+
+      <div>
+
+        <span class="eyebrow">
+          DATA QC / INCOMING BY HAND
+        </span>
+
+        <h2>
+          📥 Incoming by Hand
+        </h2>
+
+        <p>
+          Monitoring kualitas buah Incoming by Hand
+          seluruh PG berdasarkan data pengamatan.
+          Data tabel mengikuti sheet <b>DataBase</b> pada Excel.
+        </p>
+
+      </div>
+
+      <div class="page-actions">
+
+        <button
+          id="uploadExcelBtn"
+          class="btn btn-light staff-only hidden">
+          📤 Upload Excel
+        </button>
+
+        <input
+          id="excelFileInput"
+          class="hidden"
+          type="file"
+          accept=".xlsx,.xls,.csv">
+
+        <button
+          id="addDataBtn"
+          class="btn btn-primary staff-only hidden">
+          ＋ Input Manual
+        </button>
+
+      </div>
+
+    </section>
+
+
+    <!-- ================================================= -->
+    <!-- FILTER GRAFIK                                    -->
+    <!-- ================================================= -->
+
+    <section class="filter-bar">
+
+      <div class="filter-group">
+
+        <label for="incomingHandYearFilter">
+          📅 TAHUN
+        </label>
+
+        <select id="incomingHandYearFilter">
+
+          <option value="all">
+            Semua Tahun
+          </option>
+
+          <option value="2026">
+            2026
+          </option>
+
+        </select>
+
+      </div>
+
+      <div class="filter-group">
+
+        <label for="incomingHandPGFilter">
+          🏭 PG
+        </label>
+
+        <select id="incomingHandPGFilter">
+
+          <option value="all">
+            Semua PG
+          </option>
+
+          <option value="PG 1">PG 1</option>
+          <option value="PG 2">PG 2</option>
+          <option value="PG 3">PG 3</option>
+          <option value="PG 4">PG 4</option>
+
+        </select>
+
+      </div>
+
+      <button
+        id="incomingHandChartReset"
+        class="btn filter-reset"
+        type="button">
+
+        ↻ Reset Filter
+
+      </button>
+
+    </section>
+
+
+    <!-- ================================================= -->
+    <!-- GRAFIK                                            -->
+    <!-- ================================================= -->
+
+    <section class="propping-chart-panel panel">
+
+      <div class="panel-header chart-header">
+
+        <div>
+
+          <span class="eyebrow">
+            VISUALISASI DATA INCOMING
+          </span>
+
+          <h2>
+            📊 Grafik Incoming by Hand
+          </h2>
+
+          <p>
+            Visualisasi data Incoming by Hand
+            berdasarkan tahun dan PG.
+          </p>
+
+        </div>
+
+        <div class="chart-filter-info">
+
+          Filter:
+          <b id="incomingHandChartFilterInfo">
+            Semua Tahun • Semua PG
+          </b>
+
+        </div>
+
+      </div>
+
+      <div class="propping-chart-card">
+
+        <div class="chart-card-title">
+
+          <h3>
+            Incoming by Hand
+          </h3>
+
+          <p>
+            Grafik monitoring Incoming by Hand.
+          </p>
+
+        </div>
+
+        <div class="propping-chart-wrap">
+
+          <canvas id="incomingHandChart"></canvas>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- ================================================= -->
+    <!-- TABEL DATA                                       -->
+    <!-- ================================================= -->
+
+    <section class="table-panel">
+      <!-- ========================================= -->
+<!-- FILTER KHUSUS TABEL INCOMING -->
+<!-- ========================================= -->
+
+<div class="filter-bar incoming-hand-table-filters">
+
+  <div class="filter-group">
+    <label for="incomingHandPHFilter">📍 PH</label>
+
+    <select id="incomingHandPHFilter">
+      <option value="all">Semua PH</option>
+    </select>
+  </div>
+
+  <div class="filter-group">
+    <label for="incomingHandLocationFilter">📌 LOKASI</label>
+
+    <select id="incomingHandLocationFilter">
+      <option value="all">Semua Lokasi</option>
+    </select>
+  </div>
+
+  <div class="filter-group">
+    <label for="incomingHandWeekFilter">📅 WEEK</label>
+
+    <select id="incomingHandWeekFilter">
+      <option value="all">Semua Week</option>
+    </select>
+  </div>
+
+  <button
+    type="button"
+    id="incomingHandTableReset"
+    class="btn filter-reset">
+
+    ↻ Reset Filter Tabel
+
+  </button>
+
+</div>
+
+      <div class="table-toolbar">
+
+        <div class="table-note">
+
+          <b>Data Incoming by Hand</b>
+
+          <br>
+
+          Tabel mengikuti struktur header
+          pada sheet <b>DataBase</b> di Excel.
+
+        </div>
+
+        <div class="table-note">
+
+          <b id="incomingHandRecordCount">
+            0
+          </b>
+
+          data tampil
+
+        </div>
+
+      </div>
+
+
+      <!-- TABEL -->
+
+      <div class="table-wrap">
+
+        <table class="data-table incoming-hand-table">
+
+          <thead id="incomingHandTableHead">
+
+            <!-- BARIS HEADER PERTAMA -->
+
+            <tr>
+
+              <th rowspan="2">TANGGAL</th>
+              <th rowspan="2">WEEK</th>
+              <th rowspan="2">PH</th>
+              <th rowspan="2">PG</th>
+              <th rowspan="2">LOKASI</th>
+              <th rowspan="2">PRODUCT</th>
+              <th rowspan="2">TOTAL HAND</th>
+              <th rowspan="2">BAD</th>
+              <th rowspan="2">GOOD</th>
+
+              <th colspan="9">
+                SEBARAN DEFECT - HANDLING
+              </th>
+
+              <th colspan="13">
+                SEBARAN DEFECT - PLANTATION
+              </th>
+
+              <th colspan="9">
+                SEBARAN DEFECT - OTHERS
+              </th>
+
+              <th rowspan="2">
+                TOTAL DEFECT
+                (SEBARAN)
+              </th>
+
+              <th colspan="10">
+                MAYOR DEFECT - HANDLING
+              </th>
+
+              <th colspan="13">
+                MAYOR DEFECT - PLANTATION
+              </th>
+
+              <th colspan="10">
+                MAYOR DEFECT - OTHERS
+              </th>
+
+              <th rowspan="2">
+                TOTAL DEFECT
+                (MAYOR)
+              </th>
+
+            </tr>
+
+
+            <!-- BARIS HEADER KEDUA -->
+
+            <tr>
+
+              <!-- SEBARAN HANDLING -->
+
+              <th>NB</th>
+              <th>SR</th>
+              <th>SCRT.</th>
+              <th>F. LTX</th>
+              <th>TB</th>
+              <th>DFL</th>
+              <th>KC</th>
+              <th>NI</th>
+              <th>TOTAL</th>
+
+
+              <!-- SEBARAN PLANTATION -->
+
+              <th>OB</th>
+              <th>CS</th>
+              <th>WS</th>
+              <th>FRC</th>
+              <th>SPC</th>
+              <th>SB</th>
+              <th>FS</th>
+              <th>AN. D,</th>
+              <th>O. LTX</th>
+              <th>WM/SM</th>
+              <th>CA</th>
+              <th>RR</th>
+              <th>TOTAL</th>
+
+
+              <!-- SEBARAN OTHERS -->
+
+              <th>UC</th>
+              <th>OC</th>
+              <th>SF</th>
+              <th>FG</th>
+              <th>SP</th>
+              <th>MQ</th>
+              <th>MF</th>
+              <th>MS</th>
+              <th>TOTAL</th>
+
+
+              <!-- MAYOR HANDLING -->
+
+              <th>NB</th>
+              <th>SR</th>
+              <th>SCRT.</th>
+              <th>F. LTX</th>
+              <th>TB</th>
+              <th>DFL</th>
+              <th>KC</th>
+              <th>NI</th>
+              <th>FPS</th>
+              <th>TOTAL</th>
+
+
+              <!-- MAYOR PLANTATION -->
+
+              <th>OB</th>
+              <th>CS</th>
+              <th>WS</th>
+              <th>FRC</th>
+              <th>SPC</th>
+              <th>SB</th>
+              <th>FS</th>
+              <th>AN. D,</th>
+              <th>O. LTX</th>
+              <th>WM/SM</th>
+              <th>CA</th>
+              <th>RR</th>
+              <th>TOTAL</th>
+
+
+              <!-- MAYOR OTHERS -->
+
+              <th>UC</th>
+              <th>OC</th>
+              <th>SF</th>
+              <th>FG</th>
+              <th>SP</th>
+              <th>MQ</th>
+              <th>MF</th>
+              <th>MS</th>
+              <th>ETC</th>
+              <th>TOTAL</th>
+
+            </tr>
+
+          </thead>
+
+
+          <!-- ISI TABEL -->
+
+          <tbody id="incomingHandTableBody">
+
+            <tr>
+
+              <td
+                colspan="75"
+                style="text-align:center;padding:30px;">
+
+                Memuat data Incoming by Hand...
+
+              </td>
+
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+
+      <!-- PAGINATION -->
+
+      <div
+        id="incomingHandPagination"
+        class="table-pagination">
+      </div>
+
+    </section>
+
+
+    <!-- ================= CATATAN ================= -->
+
+    <section class="bibit-note panel">
+
+      <div class="panel-header">
+
+        <span class="eyebrow">
+          CATATAN
+        </span>
+
+        <h2>
+          Data Incoming by Hand
+        </h2>
+
+      </div>
+
+      <p>
+
+        Data Incoming by Hand menggunakan sheet
+        <b>DataBase</b> pada file Excel.
+
+        Data terdiri dari tanggal, week, PH, PG, lokasi,
+        product, total hand, bad, good, sebaran defect,
+        mayor defect, dan total defect.
+
+      </p>
+
+    </section>
+
+
+    <!-- ================= FOOTER ================= -->
+
+    <footer class="footer">
+
+      QC Banana • Incoming by Hand
+
+    </footer>
+
+  </main>
+
+
+  <!-- ================================================= -->
+  <!-- LOGIN MODAL                                      -->
+  <!-- ================================================= -->
+
+  <div
+    id="loginModal"
+    class="modal hidden">
+
+    <div
+      class="modal-backdrop"
+      data-close-login>
+    </div>
+
+    <div class="modal-dialog">
+
+      <button
+        class="modal-close"
+        data-close-login>
+        ×
+      </button>
+
+      <div class="modal-icon">
+        🔐
+      </div>
+
+      <h2>
+        Login Petugas
+      </h2>
+
+      <p>
+        Masuk untuk mendapatkan akses
+        upload data Incoming by Hand.
+      </p>
+
+      <form id="loginForm">
+
+        <label>
+          Username
+        </label>
+
+        <input
+          id="username"
+          required>
+
+        <label>
+          Password
+        </label>
+
+        <input
+          id="password"
+          type="password"
+          required>
+
+        <div
+          id="loginError"
+          class="form-error hidden">
+        </div>
+
+        <button
+          class="btn btn-primary btn-full"
+          type="submit">
+
+          Login
+
+        </button>
+
+      </form>
+
+    </div>
+
+  </div>
+
+
+  <!-- ================= SCRIPT UTAMA ================= -->
+
+<script src="../js/script.js"></script>
+<script src="../js/incoming-by-hand.js"></script>
+
+</body>
+</html>

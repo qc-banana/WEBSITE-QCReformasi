@@ -2558,3 +2558,42 @@ select {
     gap: 8px;
   }
 }
+
+.calibration-sidebar-group {
+  width: 100%;
+}
+
+.calibration-sidebar-title {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.calibration-sidebar-arrow {
+  transition: transform 0.2s ease;
+}
+
+.calibration-sidebar-group.open .calibration-sidebar-arrow {
+  transform: rotate(180deg);
+}
+
+.calibration-sidebar-submenu {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 14px;
+}
+
+.calibration-sidebar-group.open .calibration-sidebar-submenu {
+  display: flex;
+}

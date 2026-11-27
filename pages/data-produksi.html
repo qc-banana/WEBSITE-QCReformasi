@@ -1,0 +1,366 @@
+
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+  <title>Data Produksi - QC Banana</title>
+
+  <link rel="stylesheet" href="../css/style.css">
+
+  <!-- Chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body data-page="data-produksi">
+
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside id="sidebar" class="sidebar">
+
+    <div class="brand">
+      <img src="../images/logoGGF.webp" class="banana-icon" alt="Banana">
+      <div>
+        <strong>QC Banana Reformasi</strong>
+        <span>Quality Control</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+
+      <a href="../index.html" class="nav-link">
+        🏠 <span>Dashboard</span>
+      </a>
+      <div class="nav-section-title">
+        📈 ANALISIS GABUNGAN DATA QC
+      </div>
+
+      <a href="kebersihan-buah.html" class="nav-link">
+        🍌 <span>Kebersihan Buah Incoming vs Buah 20 MG</span>
+      </a>
+
+      <a href="recovery-a.html" class="nav-link">
+        📈 <span>Progress Potensi Recovery A dan Aktual Recovery A</span>
+      </a>
+
+      <div class="nav-section-title">
+        📊 DATA QC PLANTATION
+      </div>
+
+      <a href="bibit.html" class="nav-link">
+        🌱 <span>Pengamatan Bibit</span>
+      </a>
+
+      <a href="agronomi.html" class="nav-link">
+        🌿 <span>Agronomi</span>
+      </a>
+
+      <a href="bud-injection.html" class="nav-link">
+        💉 <span>Bud Injection</span>
+      </a>
+
+      <a href="propping.html" class="nav-link">
+        🎍 <span>Propping</span>
+      </a>
+
+      <a href="buah-10mg.html" class="nav-link">
+        🍌 <span>Buah 10 MG Shooting</span>
+      </a>
+
+      <div class="nav-section-title">
+        📊 DATA QC PH
+      </div>
+
+      <div class="calibration-sidebar-group">
+
+        <button
+          type="button"
+          class="calibration-sidebar-title"
+          id="calibrationSidebarToggle"
+          aria-expanded="false"
+        >
+          <span>📏 Calibration Hand Atas</span>
+          <span class="calibration-sidebar-arrow">⌄</span>
+        </button>
+
+        <div
+          class="calibration-sidebar-submenu"
+          id="calibrationSidebarSubmenu"
+        >
+          <a href="pg1.html" class="nav-link">PG 1</a>
+          <a href="pg2.html" class="nav-link">PG 2</a>
+          <a href="pg3.html" class="nav-link">PG 3</a>
+          <a href="pg4.html" class="nav-link">PG 4</a>
+        </div>
+
+      </div>
+      <a href="incoming-by-hand.html" class="nav-link">
+        📥 <span>Incoming by Hand</span>
+      </a>
+
+      <a href="data-produksi.html" class="nav-link">
+        🏭 <span>Data Produksi</span>
+      </a>
+
+    </nav>
+
+    <!-- SIDEBAR BOTTOM -->
+    <div class="sidebar-bottom">
+
+      <div id="sidebarUserStatus" class="user-status">
+        <span>👤</span>
+        <span>Pengunjung</span>
+      </div>
+
+      <button id="sidebarLoginBtn" class="btn btn-primary btn-full">
+        🔐 Login Petugas
+      </button>
+
+      <button id="sidebarLogoutBtn" class="btn btn-danger btn-full hidden">
+        ↪ Logout
+      </button>
+
+    </div>
+
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main-content">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+
+      <button id="menuToggle" class="menu-toggle">
+        ☰
+      </button>
+
+      <div class="topbar-title">
+        <span class="eyebrow">DATA QUALITY CONTROL</span>
+        <h1>QC Banana Plantation</h1>
+      </div>
+
+      <div class="topbar-actions">
+
+        <div id="topUserStatus" class="status-pill">
+          👤 Pengunjung
+        </div>
+
+        <button id="loginBtn" class="btn btn-primary">
+          🔐 Login Petugas
+        </button>
+
+        <button id="logoutBtn" class="btn btn-danger hidden">
+          ↪ Logout
+        </button>
+
+      </div>
+
+    </header>
+
+    <!-- ================= PAGE HEADER ================= -->
+    <section class="page-header">
+
+      <div>
+
+        <span class="eyebrow">
+          DATA QC / DATA PRODUKSI
+        </span>
+
+        <h2>
+          🏭 Data Produksi
+        </h2>
+
+        <p>
+          Monitoring data produksi berdasarkan tahun dan PG.
+        </p>
+
+      </div>
+
+    </section>
+
+    <!-- ================= FILTER ================= -->
+    <section class="filter-bar">
+
+      <div class="filter-group">
+        <label for="produksiYearFilter">
+          📅 TAHUN
+        </label>
+
+        <select id="produksiYearFilter">
+          <option value="all">Semua Tahun</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="produksiPGFilter">
+          🏭 PILIH PG
+        </label>
+
+        <select id="produksiPGFilter">
+          <option value="all">Semua PG</option>
+          <option value="PG 1">PG 1</option>
+          <option value="PG 2">PG 2</option>
+          <option value="PG 3">PG 3</option>
+          <option value="PG 4">PG 4</option>
+        </select>
+      </div>
+
+    </section>
+
+    <!-- ================= GRAFIK ================= -->
+    <section class="calibration-chart-panel panel">
+
+      <div class="panel-header chart-header">
+
+        <div>
+          <span class="eyebrow">VISUALISASI DATA PRODUKSI</span>
+
+          <h2>📊 Grafik Data Produksi</h2>
+
+          <p>
+            Grafik produksi berdasarkan tahun dan PG yang dipilih.
+          </p>
+        </div>
+
+        <div class="chart-filter-info">
+          Filter:
+          <b id="produksiFilterInfo">Semua Tahun • Semua PG</b>
+        </div>
+
+      </div>
+
+      <div class="calibration-chart-card">
+
+        <div class="chart-card-title">
+          <h3>Grafik Produksi</h3>
+          <p>Visualisasi data produksi</p>
+        </div>
+
+        <div class="calibration-chart-wrap">
+          <canvas id="produksiChart"></canvas>
+        </div>
+
+        <div
+          id="produksiChartEmpty"
+          class="calibration-empty"
+          style="display:none;"
+        >
+          Belum ada data untuk ditampilkan.
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ================= TABEL ================= -->
+    <section class="table-panel">
+
+      <div class="table-toolbar">
+
+        <div class="table-note">
+          <b>Data Produksi</b>
+          <br>
+          Data ditampilkan berdasarkan filter Tahun dan PG.
+        </div>
+
+        <div class="table-note">
+          <b id="produksiRecordCount">0</b>
+          data tampil
+        </div>
+
+      </div>
+
+      <div class="table-wrap">
+
+        <table class="data-table">
+
+          <thead id="produksiTableHead">
+            <tr>
+              <th>Data akan disiapkan</th>
+            </tr>
+          </thead>
+
+          <tbody id="produksiTableBody">
+
+            <tr>
+              <td style="text-align:center;padding:30px;">
+                Data Produksi akan ditampilkan di sini.
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <div id="produksiPagination" class="table-pagination"></div>
+
+    </section>
+
+    <!-- ================= CATATAN ================= -->
+    <section class="bibit-note panel">
+
+      <div class="panel-header">
+        <span class="eyebrow">CATATAN</span>
+        <h2>Informasi Data Produksi</h2>
+      </div>
+
+      <p>
+        Informasi dan keterangan data produksi akan ditambahkan
+        setelah struktur data ditentukan.
+      </p>
+
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+      QC Banana • Data Produksi
+    </footer>
+
+  </main>
+
+  <!-- ================= LOGIN MODAL ================= -->
+  <div id="loginModal" class="modal hidden">
+
+    <div class="modal-backdrop" data-close-login></div>
+
+    <div class="modal-dialog">
+
+      <button class="modal-close" data-close-login>×</button>
+
+      <div class="modal-icon">🔐</div>
+
+      <h2>Login Petugas</h2>
+
+      <p>
+        Masuk untuk mendapatkan akses pengelolaan data.
+      </p>
+
+      <form id="loginForm">
+
+        <label>Username</label>
+        <input id="username" required>
+
+        <label>Password</label>
+        <input id="password" type="password" required>
+
+        <div id="loginError" class="form-error hidden"></div>
+
+        <button class="btn btn-primary btn-full" type="submit">
+          Login
+        </button>
+
+      </form>
+
+    </div>
+
+  </div>
+
+  <!-- SCRIPT -->
+  <script src="../js/script.js"></script>
+
+</body>
+</html>
