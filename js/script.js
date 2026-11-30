@@ -1,7 +1,9 @@
-const LOGIN_KEY = "qcBananaLoggedIn";
-const DATA_KEY = "qcBananaData";
 const BIBIT_KEY = "qcBananaBibitDetailed";
 const BIBIT_HEADERS_KEY = "qcBananaBibitHeaders";
+
+["qcBananaLoggedIn", "qcBananaData_bibit", "qcBananaData_agronomi",
+ "qcBananaData_bud", "qcBananaData_propping", "qcBananaData_buah"
+].forEach(key => localStorage.removeItem(key));
 const SUPABASE_URL = "https://dbhgwqsrybfflymwoclh.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_uLhOuqURk-ahjxOCXNmw9g_q10IG5yJ";
 
@@ -20,76 +22,6 @@ const qcSupabase = window.supabase
 const STAFF_EMAIL = "qcbananaplantation@gmail.com";
 const STAFF_UID = "7482e749-d805-491d-a7c8-936778b71aa9";
 
-const configs = {
-  bibit: {
-    title: "Pengamatan Bibit",
-    icon: "🌱",
-    desc: "Monitoring kualitas dan kondisi bibit pada area plantation.",
-    seed: [
-      ["30/09/2026", "2026", "PG1", "Blok A01", "Kualitas bibit", "Baik", "Baik"],
-      ["29/09/2025", "2025", "PG2", "Nursery", "Keseragaman", "Sesuai standar", "Baik"],
-      ["28/09/2024", "2024", "PG1", "Nursery", "Pertumbuhan", "Perlu dicek", "Perlu Monitoring"],
-      ["20/08/2023", "2023", "PG3", "Blok C02", "Kondisi bibit", "Baik", "Baik"],
-      ["15/07/2022", "2022", "PG4", "Blok D01", "Keseragaman", "Sesuai", "Baik"]
-    ]
-  },
-  agronomi: {
-    title: "Agronomi",
-    icon: "🌿",
-    desc: "Monitoring parameter agronomi dan kondisi tanaman.",
-    seed: [
-      ["30/09/2026", "2026", "PG1", "Blok A01", "Tinggi tanaman", "Normal", "Baik"],
-      ["29/09/2025", "2025", "PG3", "Blok C04", "Kondisi daun", "Normal", "Baik"],
-      ["28/09/2024", "2024", "PG2", "Blok B02", "Kelembapan", "Perlu pengecekan", "Perlu Monitoring"],
-      ["20/08/2023", "2023", "PG4", "Blok D02", "Jumlah daun", "Normal", "Baik"],
-      ["15/07/2022", "2022", "PG1", "Blok A03", "Pertumbuhan", "Sesuai", "Baik"]
-    ]
-  },
-  bud: {
-    title: "Bud Injection",
-    icon: "💉",
-    desc: "Monitoring proses dan hasil pelaksanaan bud injection.",
-    seed: [
-      ["30/09/2026", "2026", "PG1", "Blok A02", "Ketepatan aplikasi", "Sesuai", "Baik"],
-      ["29/09/2025", "2025", "PG4", "Blok D03", "Kondisi bud", "Normal", "Baik"],
-      ["28/09/2024", "2024", "PG2", "Blok B05", "Hasil pemeriksaan", "Perlu evaluasi", "Perlu Monitoring"],
-      ["20/08/2023", "2023", "PG3", "Blok C01", "Ketepatan posisi", "Sesuai", "Baik"],
-      ["15/07/2022", "2022", "PG1", "Blok A04", "Kondisi bud", "Normal", "Baik"]
-    ]
-  },
-  propping: {
-    title: "Propping",
-    icon: "🌴",
-    desc: "Monitoring kegiatan propping dan kondisi tanaman.",
-    seed: [
-      ["30/09/2026", "2026", "PG2", "Blok B01", "Posisi penyangga", "Sesuai", "Baik"],
-      ["29/09/2025", "2025", "PG1", "Blok A05", "Kondisi tanaman", "Normal", "Baik"],
-      ["28/09/2024", "2024", "PG4", "Blok D02", "Kekuatan penyangga", "Perlu diperbaiki", "Perlu Monitoring"],
-      ["20/08/2023", "2023", "PG3", "Blok C03", "Posisi penyangga", "Sesuai", "Baik"],
-      ["15/07/2022", "2022", "PG2", "Blok B06", "Kondisi tanaman", "Normal", "Baik"]
-    ]
-  },
-  buah: {
-    title: "Buah 10 MG Shooting",
-    icon: "🍌",
-    desc: "Monitoring pemeriksaan kualitas buah pada 10 MG Shooting.",
-    seed: [
-      ["30/09/2026", "2026", "PG1", "Blok A03", "Keseragaman buah", "Sesuai", "Baik"],
-      ["29/09/2025", "2025", "PG3", "Blok C02", "Ukuran buah", "Normal", "Baik"],
-      ["28/09/2024", "2024", "PG2", "Blok B04", "Kondisi buah", "Perlu pengecekan", "Perlu Monitoring"],
-      ["20/08/2023", "2023", "PG4", "Blok D01", "Keseragaman", "Sesuai", "Baik"],
-      ["15/07/2022", "2022", "PG1", "Blok A06", "Kondisi buah", "Normal", "Baik"]
-    ]
-  }
-};
-
-const bibitSeed = [
-  {id:1,pengamat:"Yasir dan Wahyudi",pg:"PG1",lokasi:"030H2",week:7,bulan:"",tahun:2023,qty:"16.933",ht:"0,06%",bt:"0,00%",mt:"0,00%",virus:"0,10%",mbug:"0,00%",cabut:"0,00%",tidakSegar:"0,31%",patah:"0,04%",h15:"0,00%",h30:"0,00%",sehat:"98,6%",reject:"1,41%",kelas:"K-S",k15:"69%",k20:"14%",k25:"0%",rataTinggi:17,score:86,rasioKurang:"0%",rasioLebih:"100%",girth:6.3,rasio:0.37},
-  {id:2,pengamat:"Yasir dan Wahyudi",pg:"PG1",lokasi:"030H4",week:8,bulan:"",tahun:2023,qty:"14.071",ht:"0,21%",bt:"0,00%",mt:"0,00%",virus:"0,04%",mbug:"0,00%",cabut:"0,00%",tidakSegar:"0,21%",patah:"0,00%",h15:"0,00%",h30:"0,00%",sehat:"98,0%",reject:"1,95%",kelas:"S-B",k15:"70%",k20:"23%",k25:"3%",rataTinggi:17,score:81,rasioKurang:"0%",rasioLebih:"100%",girth:6.0,rasio:0.35},
-  {id:3,pengamat:"Yasir dan Wahyudi",pg:"PG1",lokasi:"049A1",week:19,bulan:"",tahun:2023,qty:"14.268",ht:"0,25%",bt:"0,00%",mt:"0,00%",virus:"0,01%",mbug:"0,00%",cabut:"0,00%",tidakSegar:"0,12%",patah:"0,06%",h15:"0,00%",h30:"0,00%",sehat:"99,3%",reject:"0,74%",kelas:"B-SB",k15:"1%",k20:"20%",k25:"80%",rataTinggi:25.5,score:100,rasioKurang:"0%",rasioLebih:"100%",girth:7.9,rasio:0.31},
-  {id:4,pengamat:"Yasir dan Wahyudi",pg:"PG1",lokasi:"009A1",week:21,bulan:"",tahun:2023,qty:"17.376",ht:"0,18%",bt:"0,00%",mt:"0,00%",virus:"0,00%",mbug:"0,00%",cabut:"0,00%",tidakSegar:"0,14%",patah:"0,05%",h15:"0,00%",h30:"0,00%",sehat:"99,3%",reject:"0,75%",kelas:"B-SB",k15:"3%",k20:"31%",k25:"66%",rataTinggi:24.6,score:98,rasioKurang:"0%",rasioLebih:"100%",girth:7.2,rasio:0.29},
-  {id:5,pengamat:"Dinda",pg:"PG2",lokasi:"A01",week:10,bulan:"September",tahun:2026,qty:"15.250",ht:"0,05%",bt:"0,00%",mt:"0,00%",virus:"0,02%",mbug:"0,00%",cabut:"0,00%",tidakSegar:"0,10%",patah:"0,01%",h15:"0,00%",h30:"0,00%",sehat:"99,0%",reject:"1,00%",kelas:"S-B",k15:"20%",k20:"60%",k25:"20%",rataTinggi:21.4,score:91,rasioKurang:"0%",rasioLebih:"100%",girth:6.8,rasio:0.34}
-];
 
 let currentStaff = false;
 
@@ -112,22 +44,6 @@ function pageKey() {
   return null;
 }
 
-function data() {
-  const k = pageKey();
-  if (!k) return [];
-  const sk = DATA_KEY + "_" + k;
-  try {
-    const s = localStorage.getItem(sk);
-    if (s) return JSON.parse(s);
-  } catch (e) {}
-  localStorage.setItem(sk, JSON.stringify(configs[k].seed));
-  return [...configs[k].seed];
-}
-
-function save(d) {
-  const k = pageKey();
-  if (k) localStorage.setItem(DATA_KEY + "_" + k, JSON.stringify(d));
-}
 
 function objectToBibitValues(d) {
   const v = Array(58).fill("");
@@ -163,9 +79,6 @@ function getBibit() {
   } catch (e) {
     console.error("Gagal membaca data Bibit dari browser:", e);
   }
-
-  // Jika belum ada data lokal,
-  // JANGAN gunakan dummy.
   return [];
 }
 
@@ -298,10 +211,6 @@ function esc(v) {
   }[c]));
 }
 
-function statusClass(v) {
-  v = String(v).toLowerCase();
-  return v.includes("baik") ? "ok" : v.includes("monitor") ? "warn" : "bad";
-}
 
 function renderTablePagination({
   container,
@@ -394,150 +303,6 @@ async function logout() {
 
   location.reload();
 }
-
-function filteredData() {
-  const all = data();
-  const year = document.getElementById("yearFilter")?.value || "all";
-  const region = document.getElementById("regionFilter")?.value || "all";
-  return all.filter(r => (year === "all" || r[1] === year) && (region === "all" || r[2] === region));
-}
-
-function renderGeneric() {
-  const k = pageKey();
-  const body = document.getElementById("dataTableBody");
-  if (!k || !body) return;
-  
-  const d = filteredData();
-  const s = staff();
-  body.innerHTML = d.length ? d.map(r => {
-    const originalIndex = data().indexOf(r);
-    return `<tr>
-      <td>${esc(v[0])}</td>
-      <td>${esc(v[1])}</td>
-      <td>${esc(v[2])}</td>
-      <td>${esc(v[3])}</td>
-      <td>${esc(v[4])}</td>
-      <td>${esc(v[5])}</td>
-      <td><span class="status ${statusClass(r[6])}">${esc(r[6])}</span></td>
-      ${s ? `<td><div class="actions">
-        <button class="icon-btn edit-btn" data-edit="${originalIndex}">✏️ Edit</button>
-        <button class="icon-btn delete-btn" data-delete="${originalIndex}">🗑️ Hapus</button>
-      </div></td>` : ""}
-    </tr>`;
-  }).join("") : `<tr><td colspan="8" style="text-align:center;padding:28px;color:#7b8981">Tidak ada data untuk filter yang dipilih.</td></tr>`;
-  
-  document.getElementById("actionHead")?.classList.toggle("hidden", !s);
-  const recCount = document.getElementById("recordCount");
-  if (recCount) recCount.textContent = d.length;
-  
-  body.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editGeneric(Number(b.dataset.edit)));
-  body.querySelectorAll("[data-delete]").forEach(b => b.onclick = () => deleteGeneric(Number(b.dataset.delete)));
-}
-
-function editGeneric(i) {
-  if (!staff()) return openLogin();
-  const d = data()[i];
-  const m = document.getElementById("dataModal");
-  if (!m) return;
-  
-  document.getElementById("editIndex").value = i;
-  document.getElementById("dataTanggal").value = d[0] || "";
-  document.getElementById("dataTahun").value = d[1] || "";
-  document.getElementById("dataWilayah").value = d[2] || "";
-  document.getElementById("dataLokasi").value = d[3] || "";
-  document.getElementById("dataParameter").value = d[4] || "";
-  document.getElementById("dataHasil").value = d[5] || "";
-  document.getElementById("dataStatus").value = d[6] || "Baik";
-  
-  document.getElementById("dataModalTitle").textContent = "Edit Data QC";
-  m.classList.remove("hidden");
-}
-
-function deleteGeneric(i) {
-  if (!staff()) return openLogin();
-  if (!confirm("Hapus data ini?")) return;
-  const d = data();
-  d.splice(i, 1);
-  save(d);
-  renderGeneric();
-}
-
-function openGenericModal() {
-  if (!staff()) return openLogin();
-  const m = document.getElementById("dataModal");
-  if (!m) return;
-  
-  document.getElementById("editIndex").value = "";
-  document.getElementById("dataTanggal").value = new Date().toLocaleDateString("id-ID");
-  document.getElementById("dataTahun").value = new Date().getFullYear();
-  document.getElementById("dataWilayah").value = "PG1";
-  document.getElementById("dataLokasi").value = "";
-  document.getElementById("dataParameter").value = "";
-  document.getElementById("dataHasil").value = "";
-  document.getElementById("dataStatus").value = "Baik";
-  
-  document.getElementById("dataModalTitle").textContent = "Tambah Data QC";
-  m.classList.remove("hidden");
-}
-
-function closeData() {
-  document.getElementById("dataModal")?.classList.add("hidden");
-}
-
-function importGeneric(file) {
-  if (!staff()) return openLogin();
-  if (!file) return;
-  if (typeof XLSX === "undefined") {
-    alert("Fitur Excel membutuhkan koneksi internet untuk memuat pembaca Excel.");
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = e => {
-    try {
-      const wb = XLSX.read(e.target.result, { type: "array" });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-      if (rows.length < 2) {
-        alert("File kosong atau hanya berisi header.");
-        return;
-      }
-      const headers = rows[0].map(x => String(x).trim().toLowerCase());
-      const find = names => {
-        for (const n of names) {
-          const idx = headers.indexOf(n.toLowerCase());
-          if (idx >= 0) return idx;
-        }
-        return -1;
-      };
-      const idx = {
-        tanggal: find(["tanggal"]),
-        tahun: find(["tahun"]),
-        pg: find(["pg", "wilayah / pg", "wilayah"]),
-        lokasi: find(["lokasi"]),
-        parameter: find(["parameter"]),
-        hasil: find(["hasil"]),
-        status: find(["status"])
-      };
-      const imported = rows.slice(1).filter(r => r.some(v => String(v).trim() !== "")).map(r => [
-        idx.tanggal >= 0 ? r[idx.tanggal] : "",
-        idx.tahun >= 0 ? String(r[idx.tahun]) : "",
-        idx.pg >= 0 ? r[idx.pg] : "",
-        idx.lokasi >= 0 ? r[idx.lokasi] : "",
-        idx.parameter >= 0 ? r[idx.parameter] : "",
-        idx.hasil >= 0 ? r[idx.hasil] : "",
-        idx.status >= 0 ? r[idx.status] : "Baik"
-      ]);
-      save([...imported, ...data()]);
-      renderGeneric();
-      alert(`${imported.length} data berhasil di-upload.`);
-    } catch (err) {
-      console.error(err);
-      alert("File belum bisa dibaca. Cek header Excel/CSV.");
-    }
-  };
-  reader.readAsArrayBuffer(file);
-}
-
 
 
 /* =========================================
@@ -1988,7 +1753,6 @@ function setupBI() {
 }
 
 
-
 // =============================================
 // UPLOAD EXCEL BUD INJECTION
 // Mengikuti pola importPropping()
@@ -1997,7 +1761,7 @@ function setupBI() {
 async function importBIExcel(file) {
   if (!file) return;
 
-  if (localStorage.getItem(LOGIN_KEY) !== "true") {
+  if (!staff()) {
     alert("Silakan login sebagai Petugas terlebih dahulu.");
     return;
   }
@@ -2196,51 +1960,6 @@ async function importBIExcel(file) {
   }
 }
 
-function setupGeneric() {
-  if (!document.getElementById("dataTableBody")) return;
-  renderGeneric();
-  document.getElementById("yearFilter")?.addEventListener("change", renderGeneric);
-  document.getElementById("regionFilter")?.addEventListener("change", renderGeneric);
-  document.getElementById("resetFilters")?.addEventListener("click", () => {
-    if (document.getElementById("yearFilter")) document.getElementById("yearFilter").value = "all";
-    if (document.getElementById("regionFilter")) document.getElementById("regionFilter").value = "all";
-    renderGeneric();
-  });
-  document.getElementById("addDataBtn")?.addEventListener("click", openGenericModal);
-  document.getElementById("uploadExcelBtn")?.addEventListener("click", () => {
-    if (!staff()) return openLogin();
-    document.getElementById("excelFileInput")?.click();
-  });
-  document.getElementById("excelFileInput")?.addEventListener("change", e => {
-    importGeneric(e.target.files[0]);
-    e.target.value = "";
-  });
-  
-  const df = document.getElementById("dataForm");
-  if (df) {
-    df.onsubmit = e => {
-      e.preventDefault();
-      if (!staff()) return openLogin();
-      const d = data();
-      const iv = document.getElementById("editIndex").value;
-      const r = [
-        document.getElementById("dataTanggal").value,
-        document.getElementById("dataTahun").value,
-        document.getElementById("dataWilayah").value,
-        document.getElementById("dataLokasi").value,
-        document.getElementById("dataParameter").value,
-        document.getElementById("dataHasil").value,
-        document.getElementById("dataStatus").value
-      ];
-      if (iv === "") d.unshift(r); else d[Number(iv)] = r;
-      save(d);
-      closeData();
-      renderGeneric();
-    };
-  }
-  document.querySelectorAll("[data-close-data]").forEach(e => e.onclick = closeData);
-}
-
 
 /* =========================================
    BUAH 10 MG - DATA SUPABASE
@@ -2310,7 +2029,6 @@ async function loadBuah10mgFromSupabase() {
   renderBuahTop5DefectChart();
   renderBuahTop5DefectLocations();
 }
-
 
 
 /* =========================================
@@ -2797,7 +2515,7 @@ async function setupBuah10mg() {
   // Tombol upload hanya tampil untuk Petugas
   if (documentationUploadBtn) {
     documentationUploadBtn.style.display =
-      localStorage.getItem(LOGIN_KEY) === "true" ? "" : "none";
+      staff() ? "" : "none";
   }
 
   // Klik Upload Foto
@@ -3765,7 +3483,7 @@ function updateBibitDocumentationUploadButton() {
   if (!uploadBtn) return;
 
   const isPetugas =
-    localStorage.getItem(LOGIN_KEY) === "true";
+    staff();
 
   uploadBtn.style.display =
     isPetugas ? "inline-flex" : "none";
@@ -3956,15 +3674,7 @@ if (
 }
 
 function getAllLatestYears() {
-  const years = [];
-  ["agronomi", "bud", "propping", "buah"].forEach(k => {
-    try {
-      const s = localStorage.getItem(DATA_KEY + "_" + k);
-      if (s) JSON.parse(s).forEach(r => years.push(Number(r[1]) || 0));
-    } catch (e) {}
-  });
-  getBibit().forEach(r => years.push(Number(bibitValue(r, 5)) || 0));
-  return years.filter(Boolean);
+  return getBibit().map(r => Number(bibitValue(r, 5))).filter(Boolean);
 }
 
 function latestYear() {
@@ -4693,35 +4403,8 @@ window.dashboardProppingCharts.forEach(chart => {
     }
   );
 }
-  const inSubFolder = location.pathname.toLowerCase().includes("/pages/");
-  const basePrefix = inSubFolder ? "" : "pages/";
-
-  const cats = [
-    ["bibit", "🌱", "Pengamatan Bibit", b.length],
-    ["agronomi", "🌿", "Agronomi", latestGenericCount("agronomi", y)],
-    ["bud-injection", "💉", "Bud Injection", latestGenericCount("bud", y)],
-    ["propping", "🌴", "Propping", latestGenericCount("propping", y)],
-    ["buah-10mg", "🍌", "Buah 10 MG Shooting", latestGenericCount("buah", y)]
-  ];
-
-  const summary = document.getElementById("latestSummary");
-  if (summary) {
-    summary.innerHTML = cats.map(c => `
-      <a class="summary-row" href="${basePrefix}${c[0]}.html">
-        <span>${c[1]} ${c[2]}</span>
-        <strong>${c[3]} data</strong>
-      </a>
-    `).join("");
-  }
 }
 
-function latestGenericCount(k, y) {
-  try {
-    const s = localStorage.getItem(DATA_KEY + "_" + k);
-    if (s) return JSON.parse(s).filter(r => Number(r[1]) === y).length;
-  } catch (e) {}
-  return 0;
-}
 
 async function setupAuth() {
   if (!qcSupabase) {
@@ -4796,9 +4479,7 @@ async function setupAuth() {
         closeLogin();
         loginForm.reset();
 
-        renderGeneric();
-        renderBibit();
-        dashboard();
+        location.reload();
 
       } catch (error) {
         console.error("Login gagal:", error);
@@ -4899,7 +4580,7 @@ async function getBIFromSupabase() {
 document.addEventListener("DOMContentLoaded", async () => {
   setupSidebar();
   setupCalibrationSidebar();
-  setupAuth();
+  await setupAuth();
   updateUI();
 
   if (pageKey() === "bibit") {
@@ -4914,8 +4595,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupBI();
   } else if (document.body.dataset.page === "calibration") {
     setupCalibration();
-  } else {
-    setupGeneric();
   }
 
   await dashboard();
@@ -4944,7 +4623,7 @@ async function importPropping(file) {
   if (!file) return;
 
   // Pastikan hanya Petugas yang bisa upload
-  if (localStorage.getItem(LOGIN_KEY) !== "true") {
+  if (!staff()) {
     alert("Silakan login sebagai Petugas terlebih dahulu.");
     return;
   }
@@ -5102,7 +4781,7 @@ function updateProppingDocumentationUploadButton() {
   if (!uploadBtn) return;
 
   const isPetugas =
-    localStorage.getItem(LOGIN_KEY) === "true";
+    staff();
 
   uploadBtn.style.display = isPetugas
     ? "inline-flex"
@@ -5133,7 +4812,7 @@ if (documentationUploadBtn && documentationInput) {
   documentationUploadBtn.addEventListener("click", () => {
 
     // Hanya Petugas yang boleh upload
-    if (localStorage.getItem(LOGIN_KEY) !== "true") {
+    if (!staff()) {
       alert("Silakan login sebagai Petugas terlebih dahulu.");
       return;
     }
@@ -5265,7 +4944,7 @@ if (uploadBtn && excelInput) {
   uploadBtn.addEventListener("click", () => {
 
     // Cek login Petugas
-    if (localStorage.getItem(LOGIN_KEY) !== "true") {
+    if (!staff()) {
       alert("Silakan login sebagai Petugas terlebih dahulu.");
       return;
     }
@@ -6449,7 +6128,7 @@ async function loadProppingDocumentation(searchText = "") {
         : "";
 
       const isPetugas =
-        localStorage.getItem(LOGIN_KEY) === "true";
+        staff();
 
       return `
         <div class="documentation-card">
@@ -6526,7 +6205,7 @@ async function deleteProppingDocumentation(id, fotoUrl) {
   // CEK PETUGAS
   // ===============================
 
-  if (localStorage.getItem(LOGIN_KEY) !== "true") {
+  if (!staff()) {
     alert("Hanya Petugas yang dapat menghapus dokumentasi.");
     return;
   }
@@ -10054,7 +9733,6 @@ function renderAgronomiCharts(rows) {
 // =========================================================
 
 
-
 function renderAgronomi(rows, page = 1) {
   const tbody = document.getElementById("agronomiTableBody");
   const thead = document.getElementById("agronomiTableHead");
@@ -10227,7 +9905,6 @@ function renderAgronomi(rows, page = 1) {
     onPageChange: nextPage => renderAgronomi(rows, nextPage)
   });
 }
-
 
 
 async function editAgronomiRow(row) {
@@ -10505,7 +10182,7 @@ async function setupAgronomi() {
 
       // Cek login Petugas
       if (
-        localStorage.getItem(LOGIN_KEY) !== "true"
+        !staff()
       ) {
 
         alert(
@@ -10586,7 +10263,6 @@ async function setupAgronomi() {
     renderAgronomi(rows);
     renderAgronomiCharts(rows);
   });
-
 
 
   ageFilter?.addEventListener("change", () => {
@@ -10673,7 +10349,7 @@ async function setupAgronomi() {
   // Tampilkan tombol hanya untuk Petugas
   if (documentationUploadBtn) {
     documentationUploadBtn.style.display =
-      localStorage.getItem(LOGIN_KEY) === "true"
+      staff()
         ? ""
         : "none";
   }
