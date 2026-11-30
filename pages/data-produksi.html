@@ -14,16 +14,14 @@
 
   <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-  <!-- Chart -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body data-page="data-produksi">
 
+  <!-- ================= SIDEBAR ================= -->
+
   <div id="sidebarOverlay" class="sidebar-overlay"></div>
 
-  <!-- ================= SIDEBAR ================= -->
   <aside id="sidebar" class="sidebar">
 
     <div class="brand">
@@ -39,6 +37,7 @@
       <a href="../index.html" class="nav-link">
         🏠 <span>Dashboard</span>
       </a>
+
       <div class="nav-section-title">
         📈 ANALISIS GABUNGAN DATA QC
       </div>
@@ -85,34 +84,38 @@
           type="button"
           class="calibration-sidebar-title"
           id="calibrationSidebarToggle"
-          aria-expanded="false"
-        >
+          aria-expanded="false">
+
           <span>📏 Calibration Hand Atas</span>
           <span class="calibration-sidebar-arrow">⌄</span>
+
         </button>
 
         <div
           class="calibration-sidebar-submenu"
-          id="calibrationSidebarSubmenu"
-        >
+          id="calibrationSidebarSubmenu">
+
           <a href="pg1.html" class="nav-link">PG 1</a>
           <a href="pg2.html" class="nav-link">PG 2</a>
           <a href="pg3.html" class="nav-link">PG 3</a>
           <a href="pg4.html" class="nav-link">PG 4</a>
+
         </div>
 
       </div>
+
       <a href="incoming-by-hand.html" class="nav-link">
         📥 <span>Incoming by Hand</span>
       </a>
 
-      <a href="data-produksi.html" class="nav-link">
+      <a href="data-produksi.html" class="nav-link active">
         🏭 <span>Data Produksi</span>
       </a>
 
     </nav>
 
-    <!-- SIDEBAR BOTTOM -->
+    <!-- STATUS PETUGAS -->
+
     <div class="sidebar-bottom">
 
       <div id="sidebarUserStatus" class="user-status">
@@ -120,11 +123,15 @@
         <span>Pengunjung</span>
       </div>
 
-      <button id="sidebarLoginBtn" class="btn btn-primary btn-full">
+      <button
+        id="sidebarLoginBtn"
+        class="btn btn-primary btn-full">
         🔐 Login Petugas
       </button>
 
-      <button id="sidebarLogoutBtn" class="btn btn-danger btn-full hidden">
+      <button
+        id="sidebarLogoutBtn"
+        class="btn btn-danger btn-full hidden">
         ↪ Logout
       </button>
 
@@ -132,10 +139,13 @@
 
   </aside>
 
+
   <!-- ================= MAIN ================= -->
+
   <main class="main-content">
 
     <!-- TOPBAR -->
+
     <header class="topbar">
 
       <button id="menuToggle" class="menu-toggle">
@@ -143,8 +153,15 @@
       </button>
 
       <div class="topbar-title">
-        <span class="eyebrow">DATA QUALITY CONTROL</span>
-        <h1>QC Banana Reformasi</h1>
+
+        <span class="eyebrow">
+          DATA QUALITY CONTROL
+        </span>
+
+        <h1>
+          QC Banana Reformasi
+        </h1>
+
       </div>
 
       <div class="topbar-actions">
@@ -165,7 +182,9 @@
 
     </header>
 
+
     <!-- ================= PAGE HEADER ================= -->
+
     <section class="page-header">
 
       <div>
@@ -179,120 +198,205 @@
         </h2>
 
         <p>
-          Monitoring data produksi berdasarkan tahun dan PG.
+          Monitoring data produksi berdasarkan tanggal,
+          PG, wilayah, Lokasi, dan Packing House.
+          Data tabel mengikuti sheet <b>Sheet1</b> pada Excel.
         </p>
+
+      </div>
+
+      <div class="page-actions">
+
+        <button
+          id="uploadExcelBtn"
+          class="btn btn-light staff-only hidden">
+          📤 Upload Excel
+        </button>
+
+        <input
+          id="excelFileInput"
+          class="hidden"
+          type="file"
+          accept=".xlsx,.xls">
 
       </div>
 
     </section>
 
-    <!-- ================= FILTER ================= -->
+
+    <!-- ================= FILTER UTAMA ================= -->
+
     <section class="filter-bar">
 
       <div class="filter-group">
-        <label for="produksiYearFilter">
+
+        <label for="dataProduksiYearFilter">
           📅 TAHUN
         </label>
 
-        <select id="produksiYearFilter">
+        <select id="dataProduksiYearFilter">
           <option value="all">Semua Tahun</option>
+          <option value="2026">2026</option>
         </select>
+
       </div>
 
       <div class="filter-group">
-        <label for="produksiPGFilter">
-          🏭 PILIH PG
+
+        <label for="dataProduksiPGFilter">
+          🏭 PG
         </label>
 
-        <select id="produksiPGFilter">
+        <select id="dataProduksiPGFilter">
           <option value="all">Semua PG</option>
           <option value="PG 1">PG 1</option>
           <option value="PG 2">PG 2</option>
           <option value="PG 3">PG 3</option>
           <option value="PG 4">PG 4</option>
         </select>
+
       </div>
+
+      <button
+        id="dataProduksiFilterReset"
+        class="btn filter-reset"
+        type="button">
+
+        ↻ Reset Filter
+
+      </button>
 
     </section>
 
-    <!-- ================= GRAFIK ================= -->
-    <section class="calibration-chart-panel panel">
 
-      <div class="panel-header chart-header">
+    <!-- ================= TABEL DATA ================= -->
 
-        <div>
-          <span class="eyebrow">VISUALISASI DATA PRODUKSI</span>
-
-          <h2>📊 Grafik Data Produksi</h2>
-
-          <p>
-            Grafik produksi berdasarkan tahun dan PG yang dipilih.
-          </p>
-        </div>
-
-        <div class="chart-filter-info">
-          Filter:
-          <b id="produksiFilterInfo">Semua Tahun • Semua PG</b>
-        </div>
-
-      </div>
-
-      <div class="calibration-chart-card">
-
-        <div class="chart-card-title">
-          <h3>Grafik Produksi</h3>
-          <p>Visualisasi data produksi</p>
-        </div>
-
-        <div class="calibration-chart-wrap">
-          <canvas id="produksiChart"></canvas>
-        </div>
-
-        <div
-          id="produksiChartEmpty"
-          class="calibration-empty"
-          style="display:none;"
-        >
-          Belum ada data untuk ditampilkan.
-        </div>
-
-      </div>
-
-    </section>
-
-    <!-- ================= TABEL ================= -->
     <section class="table-panel">
+
+      <!-- FILTER KHUSUS TABEL -->
+
+      <div class="filter-bar data-produksi-table-filters">
+
+        <div class="filter-group">
+
+          <label for="dataProduksiWeekFilter">
+            📅 WEEK
+          </label>
+
+          <select id="dataProduksiWeekFilter">
+            <option value="all">Semua Week</option>
+          </select>
+
+        </div>
+
+        <div class="filter-group">
+
+          <label for="dataProduksiLokasiFilter">
+            🌱 Lokasi
+          </label>
+
+          <select id="dataProduksiLokasiFilter">
+            <option value="all">Semua Lokasi</option>
+          </select>
+
+        </div>
+
+        <div class="filter-group">
+
+          <label for="dataProduksiPHFilter">
+            🏭 PACKING HOUSE
+          </label>
+
+          <select id="dataProduksiPHFilter">
+            <option value="all">Semua Packing House</option>
+          </select>
+
+        </div>
+
+        <button
+          type="button"
+          id="dataProduksiTableReset"
+          class="btn filter-reset">
+
+          ↻ Reset Filter Tabel
+
+        </button>
+
+      </div>
+
+
+      <!-- TOOLBAR TABEL -->
 
       <div class="table-toolbar">
 
         <div class="table-note">
+
           <b>Data Produksi</b>
+
           <br>
-          Data ditampilkan berdasarkan filter Tahun dan PG.
+
+          Tabel mengikuti struktur header
+          pada sheet <b>Sheet1</b> di Excel.
+
         </div>
 
         <div class="table-note">
-          <b id="produksiRecordCount">0</b>
+
+          <b id="dataProduksiRecordCount">
+            0
+          </b>
+
           data tampil
+
         </div>
 
       </div>
+
+
+      <!-- TABEL -->
 
       <div class="table-wrap">
 
         <table class="data-table">
 
-          <thead id="produksiTableHead">
+          <thead id="dataProduksiTableHead">
+
             <tr>
-              <th>Data akan disiapkan</th>
+              <th>Tanggal</th>
+              <th>Hari</th>
+              <th>Week</th>
+              <th>Bulan</th>
+              <th>Lokasi</th>
+              <th>PG</th>
+              <th>Wilayah</th>
+              <th>Packing House</th>
+              <th>Curah Total (kg)</th>
+              <th>Total Export</th>
+              <th>Total Class A</th>
+              <th>Total Finger</th>
+              <th>Total Packable</th>
+              <th>Tonase</th>
+              <th>BW</th>
+              <th>Rec. Packable</th>
+              <th>Rec. Class A</th>
+              <th>Rec. C3A Export</th>
+              <th>Rec. Finger</th>
+              <th>Downtime PH</th>
+              <th>Downtime Harvest</th>
+              <th>Total Downtime</th>
             </tr>
+
           </thead>
 
-          <tbody id="produksiTableBody">
+          <tbody id="dataProduksiTableBody">
 
             <tr>
-              <td style="text-align:center;padding:30px;">
-                Data Produksi akan ditampilkan di sini.
+              <td
+                colspan="21"
+                style="text-align:center;padding:30px;">
+
+                Memuat data Data Produksi...
+
               </td>
             </tr>
 
@@ -302,61 +406,112 @@
 
       </div>
 
-      <div id="produksiPagination" class="table-pagination"></div>
+
+      <!-- PAGINATION -->
+
+      <div
+        id="dataProduksiPagination"
+        class="table-pagination">
+      </div>
 
     </section>
 
+
     <!-- ================= CATATAN ================= -->
+
     <section class="bibit-note panel">
 
       <div class="panel-header">
-        <span class="eyebrow">CATATAN</span>
-        <h2>Informasi Data Produksi</h2>
+
+        <span class="eyebrow">
+          CATATAN
+        </span>
+
+        <h2>
+          Data Produksi
+        </h2>
+
       </div>
 
       <p>
-        Informasi dan keterangan data produksi akan ditambahkan
-        setelah struktur data ditentukan.
+        Data Produksi menggunakan sheet <b>Sheet1</b>
+        pada file Excel. Data terdiri dari tanggal, hari,
+        week, bulan, Lokasi, wilayah, Packing House,
+        data tonase, recovery, dan downtime.
       </p>
 
     </section>
 
-    <!-- FOOTER -->
+
+    <!-- ================= FOOTER ================= -->
+
     <footer class="footer">
       QC Banana • Data Produksi
     </footer>
 
   </main>
 
+
   <!-- ================= LOGIN MODAL ================= -->
+
   <div id="loginModal" class="modal hidden">
 
-    <div class="modal-backdrop" data-close-login></div>
+    <div
+      class="modal-backdrop"
+      data-close-login>
+    </div>
 
     <div class="modal-dialog">
 
-      <button class="modal-close" data-close-login>×</button>
+      <button
+        class="modal-close"
+        data-close-login>
+        ×
+      </button>
 
-      <div class="modal-icon">🔐</div>
+      <div class="modal-icon">
+        🔐
+      </div>
 
-      <h2>Login Petugas</h2>
+      <h2>
+        Login Petugas
+      </h2>
 
       <p>
-        Masuk untuk mendapatkan akses pengelolaan data.
+        Masuk untuk mendapatkan akses
+        upload data Data Produksi.
       </p>
 
       <form id="loginForm">
 
-        <label>Username</label>
-        <input id="username" required>
+        <label>
+          Username
+        </label>
 
-        <label>Password</label>
-        <input id="password" type="password" required>
+        <input
+          id="username"
+          required>
 
-        <div id="loginError" class="form-error hidden"></div>
+        <label>
+          Password
+        </label>
 
-        <button class="btn btn-primary btn-full" type="submit">
+        <input
+          id="password"
+          type="password"
+          required>
+
+        <div
+          id="loginError"
+          class="form-error hidden">
+        </div>
+
+        <button
+          class="btn btn-primary btn-full"
+          type="submit">
+
           Login
+
         </button>
 
       </form>
@@ -365,8 +520,15 @@
 
   </div>
 
-  <!-- SCRIPT -->
+
+  <!-- ================= SCRIPT ================= -->
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <script src="../js/script.js"></script>
+  <script src="../js/data-produksi.js"></script>
 
 </body>
 </html>
