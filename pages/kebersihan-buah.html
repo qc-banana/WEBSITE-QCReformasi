@@ -1,0 +1,454 @@
+
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+  <title>Kebersihan Buah Incoming vs Buah 10 MG - QC Banana</title>
+
+  <link rel="stylesheet" href="../css/style.css">
+
+  <!-- Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+
+<body data-page="incoming-by-hand">
+
+  <!-- ================= SIDEBAR ================= -->
+
+  <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+  <aside id="sidebar" class="sidebar">
+
+    <div class="brand">
+
+      <img src="../images/logoGGF.webp" class="banana-icon" alt="Banana">
+
+      <div>
+        <strong>QC Banana Reformasi</strong>
+        <span>Quality Control</span>
+      </div>
+
+    </div>
+
+    <nav class="sidebar-nav">
+
+      <a href="../index.html" class="nav-link">
+        🏠 <span>Dashboard</span>
+      </a>
+
+      <div class="nav-section-title">
+        📈 ANALISIS GABUNGAN DATA QC
+      </div>
+
+      <a href="kebersihan-buah.html" class="nav-link">
+        🍌 <span>Kebersihan Buah Incoming vs Buah 20 MG</span>
+      </a>
+
+      <a href="recovery-a.html" class="nav-link">
+        📈 <span>Progress Potensi Recovery A dan Aktual Recovery A</span>
+      </a>
+
+      <div class="nav-section-title">
+        📊 DATA QC PLANTATION
+      </div>
+
+      <a href="bibit.html" class="nav-link">
+        🌱 <span>Pengamatan Bibit</span>
+      </a>
+
+      <a href="agronomi.html" class="nav-link">
+        🌿 <span>Agronomi</span>
+      </a>
+
+      <a href="bud-injection.html" class="nav-link">
+        💉 <span>Bud Injection</span>
+      </a>
+
+      <a href="propping.html" class="nav-link">
+        🎍 <span>Propping</span>
+      </a>
+
+      <a href="buah-10mg.html" class="nav-link">
+        🍌 <span>Buah 10 MG Shooting</span>
+      </a>
+
+      <div class="nav-section-title">
+        📊 DATA QC PH
+      </div>
+
+      <div class="calibration-sidebar-group">
+
+        <button
+          type="button"
+          class="calibration-sidebar-title"
+          id="calibrationSidebarToggle"
+          aria-expanded="false">
+
+          <span>📏 Calibration Hand Atas</span>
+          <span class="calibration-sidebar-arrow">⌄</span>
+
+        </button>
+
+        <div
+          class="calibration-sidebar-submenu"
+          id="calibrationSidebarSubmenu">
+
+          <a href="pg1.html" class="nav-link">PG 1</a>
+          <a href="pg2.html" class="nav-link">PG 2</a>
+          <a href="pg3.html" class="nav-link">PG 3</a>
+          <a href="pg4.html" class="nav-link">PG 4</a>
+
+        </div>
+
+      </div>
+
+      <a href="incoming-by-hand.html" class="nav-link active">
+        📥 <span>Incoming by Hand</span>
+      </a>
+
+      <a href="data-produksi.html" class="nav-link">
+        🏭 <span>Data Produksi</span>
+      </a>
+
+    </nav>
+
+    <!-- STATUS PETUGAS -->
+
+    <div class="sidebar-bottom">
+
+      <div id="sidebarUserStatus" class="user-status">
+        <span>👤</span>
+        <span>Pengunjung</span>
+      </div>
+
+      <button
+        id="sidebarLoginBtn"
+        class="btn btn-primary btn-full">
+        🔐 Login Petugas
+      </button>
+
+      <button
+        id="sidebarLogoutBtn"
+        class="btn btn-danger btn-full hidden">
+        ↪ Logout
+      </button>
+
+    </div>
+
+  </aside>
+
+
+  <!-- ================= MAIN ================= -->
+
+  <main class="main-content">
+
+    <!-- TOPBAR -->
+
+    <header class="topbar">
+
+      <button
+        id="menuToggle"
+        class="menu-toggle">
+        ☰
+      </button>
+
+      <div class="topbar-title">
+
+        <span class="eyebrow">
+          DATA QUALITY CONTROL
+        </span>
+
+        <h1>
+          QC Banana Reformasi
+        </h1>
+
+      </div>
+
+      <div class="topbar-actions">
+
+        <div
+          id="topUserStatus"
+          class="status-pill">
+          👤 Pengunjung
+        </div>
+
+        <button
+          id="loginBtn"
+          class="btn btn-primary">
+          🔐 Login Petugas
+        </button>
+
+        <button
+          id="logoutBtn"
+          class="btn btn-danger hidden">
+          ↪ Logout
+        </button>
+
+      </div>
+
+    </header>
+
+
+    <!-- ================= PAGE HEADER ================= -->
+
+    <section class="page-header">
+
+      <div>
+
+        <span class="eyebrow">
+          DATA QC / KEBERSIHAN BUAH INCOMING VS BUAH 10 MG
+        </span>
+
+        <h2>
+          📥 Kebersihan Buah Incoming vs Buah 10 MG
+        </h2>
+
+        <p>
+          Analisis perbandingan kebersihan buah Incoming dan Buah 10 MG.
+        </p>
+
+      </div>
+
+      <div class="page-actions">
+
+        <button
+          id="uploadExcelBtn"
+          class="btn btn-light staff-only hidden">
+          📤 Upload Excel
+        </button>
+
+        <input
+          id="excelFileInput"
+          class="hidden"
+          type="file"
+          accept=".xlsx,.xls,.csv">
+
+        <button
+          id="addDataBtn"
+          class="btn btn-primary staff-only hidden">
+          ＋ Input Manual
+        </button>
+
+      </div>
+
+    </section>
+
+
+    <!-- ================================================= -->
+    <!-- FILTER GRAFIK                                    -->
+    <!-- ================================================= -->
+
+    <section class="filter-bar">
+
+      <div class="filter-group">
+
+        <label for="incomingHandYearFilter">
+          📅 TAHUN
+        </label>
+
+        <select id="incomingHandYearFilter">
+
+          <option value="all">
+            Semua Tahun
+          </option>
+
+          <option value="2026">
+            2026
+          </option>
+
+        </select>
+
+      </div>
+
+      <div class="filter-group">
+
+        <label for="incomingHandPGFilter">
+          🏭 PG
+        </label>
+
+        <select id="incomingHandPGFilter">
+
+          <option value="all">
+            Semua PG
+          </option>
+
+          <option value="PG 1">PG 1</option>
+          <option value="PG 2">PG 2</option>
+          <option value="PG 3">PG 3</option>
+          <option value="PG 4">PG 4</option>
+
+        </select>
+
+      </div>
+
+      <button
+        id="incomingHandChartReset"
+        class="btn filter-reset"
+        type="button">
+
+        ↻ Reset Filter
+
+      </button>
+
+    </section>
+
+
+    <!-- ================================================= -->
+    <!-- GRAFIK                                            -->
+    <!-- ================================================= -->
+
+    <section class="propping-chart-panel panel">
+
+      <div class="panel-header chart-header">
+
+        <div>
+
+          <span class="eyebrow">
+            VISUALISASI PERBANDINGAN KEBERSIHAN BUAH
+          </span>
+
+          <h2>
+            📊 Grafik Perbandingan Kebersihan Buah Incoming vs Buah 10 MG
+          </h2>
+
+        </div>
+
+        <div class="chart-filter-info">
+
+          Filter:
+          <b id="incomingHandChartFilterInfo">
+            Semua Tahun • Semua PG
+          </b>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- ================= CATATAN ================= -->
+
+    <section class="bibit-note panel">
+
+      <div class="panel-header">
+
+        <span class="eyebrow">
+          CATATAN
+        </span>
+
+        <h2>
+          Kebersihan Buah Incoming vs Buah 10 MG
+        </h2>
+
+      </div>
+
+      <p>
+
+        Perbandingan dilakukan berdasarkan data kebersihan buah Incoming (GOOD) dan Buah 10 MG (Handi Bersih) yang diambil dari hasil pengamatan QC di lapangan. Data ini membantu dalam mengevaluasi kualitas buah yang diterima dan memastikan standar kebersihan terpenuhi.
+
+      </p>
+
+    </section>
+
+
+    <!-- ================= FOOTER ================= -->
+
+    <footer class="footer">
+
+      QC Banana • Analisis Perbandingan Kebersihan Buah Incoming vs Buah 10 MG
+
+    </footer>
+
+  </main>
+
+
+  <!-- ================================================= -->
+  <!-- LOGIN MODAL                                      -->
+  <!-- ================================================= -->
+
+  <div
+    id="loginModal"
+    class="modal hidden">
+
+    <div
+      class="modal-backdrop"
+      data-close-login>
+    </div>
+
+    <div class="modal-dialog">
+
+      <button
+        class="modal-close"
+        data-close-login>
+        ×
+      </button>
+
+      <div class="modal-icon">
+        🔐
+      </div>
+
+      <h2>
+        Login Petugas
+      </h2>
+
+      <p>
+        Masuk untuk mendapatkan akses
+        upload data Incoming by Hand.
+      </p>
+
+      <form id="loginForm">
+
+        <label>
+          Username
+        </label>
+
+        <input
+          id="username"
+          required>
+
+        <label>
+          Password
+        </label>
+
+        <input
+          id="password"
+          type="password"
+          required>
+
+        <div
+          id="loginError"
+          class="form-error hidden">
+        </div>
+
+        <button
+          class="btn btn-primary btn-full"
+          type="submit">
+
+          Login
+
+        </button>
+
+      </form>
+
+    </div>
+
+  </div>
+
+
+  <!-- ================= SCRIPT UTAMA ================= -->
+
+<script src="../js/script.js"></script>
+<script src="../js/incoming-by-hand.js"></script>
+
+</body>
+</html>
