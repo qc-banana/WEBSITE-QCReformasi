@@ -323,6 +323,7 @@ console.log("Semua data lama berhasil dihapus.");
 
     incomingHandHeaders = headers;
     incomingHandHeaderGroups = groups;
+    await qcSupabase.rpc("refresh_kebersihan_summary");
 
     alert(
     `Upload berhasil!\n\n` +

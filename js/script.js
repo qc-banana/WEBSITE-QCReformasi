@@ -103,7 +103,6 @@ async function syncBibitToSupabase(rows){
     // Ambil header Excel
     const headers = getBibitHeaders();
 
-    // Simpan row_data sebagai ARRAY values
     const payload = rows.map(r => {
       const normalized = normalizeBibitRow(r);
 
@@ -2144,7 +2143,7 @@ async function importBuah10mg(file) {
         return;
       }
     }
-
+    await qcSupabase.rpc("refresh_kebersihan_summary");
     await loadBuah10mgFromSupabase();
 
     alert(

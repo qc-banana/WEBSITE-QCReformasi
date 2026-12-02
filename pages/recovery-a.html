@@ -1,26 +1,35 @@
-
 <!doctype html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
 
-  <title>Progress Potensi Recovery A dan Aktual Recovery A - QC Banana</title>
+  <title>Progress Potensi dan Actual Recovery A - QC Banana</title>
 
   <link rel="stylesheet" href="../css/style.css">
 
-  <!-- Excel -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    .rc-block { margin-bottom: 20px; }
+    .rc-title { font-size: 18px; margin-bottom: 12px; }
+    .rc-title span { background: #fff200; padding: 2px 8px; border-radius: 4px; margin-right: 6px; }
+    .rc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .rc-table-wrap { overflow-x: auto; }
+    .rc-table th, .rc-table td { text-align: center; font-size: 13px; padding: 8px 6px; }
+    .rc-table .rc-week { font-weight: 700; }
+    .rc-chart { border: 1px solid #dfe6e2; border-radius: 14px; padding: 14px; background: #fff; }
+    .rc-chart h4 { font-size: 14px; text-align: center; margin-bottom: 8px; }
+    .rc-canvas { position: relative; height: 320px; }
+    @media (max-width: 1000px) { .rc-row { grid-template-columns: 1fr; } }
+  </style>
 
   <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- Chart -->
+  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 </head>
 
-<body data-page="incoming-by-hand">
+<body data-page="recovery-a">
 
   <!-- ================= SIDEBAR ================= -->
 
@@ -29,14 +38,12 @@
   <aside id="sidebar" class="sidebar">
 
     <div class="brand">
-
       <img src="../images/logoGGF.webp" class="banana-icon" alt="Banana">
 
       <div>
         <strong>QC Banana Reformasi</strong>
         <span>Quality Control</span>
       </div>
-
     </div>
 
     <nav class="sidebar-nav">
@@ -53,7 +60,7 @@
         🍌 <span>Kebersihan Buah Incoming vs Buah 10 MG</span>
       </a>
 
-      <a href="recovery-a.html" class="nav-link">
+      <a href="recovery-a.html" class="nav-link active">
         📈 <span>Progress Potensi Recovery A dan Aktual Recovery A</span>
       </a>
 
@@ -111,7 +118,7 @@
 
       </div>
 
-      <a href="incoming-by-hand.html" class="nav-link active">
+      <a href="incoming-by-hand.html" class="nav-link">
         📥 <span>Incoming by Hand</span>
       </a>
 
@@ -167,29 +174,21 @@
           DATA QUALITY CONTROL
         </span>
 
-        <h1>
-          QC Banana Reformasi
-        </h1>
+        <h1>QC Banana Reformasi</h1>
 
       </div>
 
       <div class="topbar-actions">
 
-        <div
-          id="topUserStatus"
-          class="status-pill">
+        <div id="topUserStatus" class="status-pill">
           👤 Pengunjung
         </div>
 
-        <button
-          id="loginBtn"
-          class="btn btn-primary">
+        <button id="loginBtn" class="btn btn-primary">
           🔐 Login Petugas
         </button>
 
-        <button
-          id="logoutBtn"
-          class="btn btn-danger hidden">
+        <button id="logoutBtn" class="btn btn-danger hidden">
           ↪ Logout
         </button>
 
@@ -205,180 +204,108 @@
       <div>
 
         <span class="eyebrow">
-          DATA QC / PROGRESS POTENSI RECOVERY A DAN AKTUAL RECOVERY A
+          ANALISIS GABUNGAN DATA QC
         </span>
 
         <h2>
-          📥 Progress Potensi Recovery A dan Aktual Recovery A
-        </h2>
-
-        <p>
-          Analisis potensi recovery A dan aktual recovery A.
-        </p>
-
-      </div>
-
-      <div class="page-actions">
-
-        <button
-          id="uploadExcelBtn"
-          class="btn btn-light staff-only hidden">
-          📤 Upload Excel
-        </button>
-
-        <input
-          id="excelFileInput"
-          class="hidden"
-          type="file"
-          accept=".xlsx,.xls,.csv">
-
-        <button
-          id="addDataBtn"
-          class="btn btn-primary staff-only hidden">
-          ＋ Input Manual
-        </button>
-
-      </div>
-
-    </section>
-
-
-    <!-- ================================================= -->
-    <!-- FILTER GRAFIK                                    -->
-    <!-- ================================================= -->
-
-    <section class="filter-bar">
-
-      <div class="filter-group">
-
-        <label for="incomingHandYearFilter">
-          📅 TAHUN
-        </label>
-
-        <select id="incomingHandYearFilter">
-
-          <option value="all">
-            Semua Tahun
-          </option>
-
-          <option value="2026">
-            2026
-          </option>
-
-        </select>
-
-      </div>
-
-      <div class="filter-group">
-
-        <label for="incomingHandPGFilter">
-          🏭 PG
-        </label>
-
-        <select id="incomingHandPGFilter">
-
-          <option value="all">
-            Semua PG
-          </option>
-
-          <option value="PG 1">PG 1</option>
-          <option value="PG 2">PG 2</option>
-          <option value="PG 3">PG 3</option>
-          <option value="PG 4">PG 4</option>
-
-        </select>
-
-      </div>
-
-      <button
-        id="incomingHandChartReset"
-        class="btn filter-reset"
-        type="button">
-
-        ↻ Reset Filter
-
-      </button>
-
-    </section>
-
-
-    <!-- ================================================= -->
-    <!-- GRAFIK                                            -->
-    <!-- ================================================= -->
-
-    <section class="propping-chart-panel panel">
-
-      <div class="panel-header chart-header">
-
-        <div>
-
-          <span class="eyebrow">
-            VISUALISASI PROGRESS POTENSI RECOVERY A DAN AKTUAL RECOVERY A
-          </span>
-
-          <h2>
-            📊 Grafik Perbandingan Potensi dan Aktual Recovery A
-          </h2>
-
-        </div>
-
-        <div class="chart-filter-info">
-
-          Filter:
-          <b id="incomingHandChartFilterInfo">
-            Semua Tahun • Semua PG
-          </b>
-
-        </div>
-
-      </div>
-
-    </section>
-
-
-    <!-- ================= CATATAN ================= -->
-
-    <section class="bibit-note panel">
-
-      <div class="panel-header">
-
-        <span class="eyebrow">
-          CATATAN
-        </span>
-
-        <h2>
-          Progress Potensi Recovery A dan Aktual Recovery A
+          📈 Progress Potensi Recovery A dan Aktual Recovery A
         </h2>
 
       </div>
 
-      <p>
-
-        Perbandingan dilakukan berdasarkan data potensi recovery A dan aktual recovery A yang diambil dari hasil pengamatan QC di lapangan. Data ini membantu dalam mengevaluasi kualitas buah yang diterima dan memastikan standar kebersihan terpenuhi.
-
-      </p>
-
     </section>
 
+
+    <!-- ================= PER PG ================= -->
+      <section class="panel rc-block">
+        <h3 class="rc-title"><span>PG</span> PG1</h3>
+        <div class="rc-row">
+          <div class="rc-table-wrap">
+            <table class="data-table rc-table">
+              <thead>
+                <tr><th>Week</th><th>Good Fruit Incoming</th><th>Defect Handling</th><th>Defect Plantation</th><th>Defect Others</th><th>Potensi Recovery A</th><th>Buah 10mg</th><th>Actual Recovery A</th></tr>
+              </thead>
+              <tbody id="recoveryBodyPG1">
+                <tr><td colspan="8" style="text-align:center;padding:24px;">Memuat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rc-chart">
+            <h4>Progress Potensi &amp; Actual Recovery A - PG1</h4>
+            <div class="rc-canvas"><canvas id="recoveryChartPG1"></canvas></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel rc-block">
+        <h3 class="rc-title"><span>PG</span> PG2</h3>
+        <div class="rc-row">
+          <div class="rc-table-wrap">
+            <table class="data-table rc-table">
+              <thead>
+                <tr><th>Week</th><th>Good Fruit Incoming</th><th>Defect Handling</th><th>Defect Plantation</th><th>Defect Others</th><th>Potensi Recovery A</th><th>Buah 10mg</th><th>Actual Recovery A</th></tr>
+              </thead>
+              <tbody id="recoveryBodyPG2">
+                <tr><td colspan="8" style="text-align:center;padding:24px;">Memuat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rc-chart">
+            <h4>Progress Potensi &amp; Actual Recovery A - PG2</h4>
+            <div class="rc-canvas"><canvas id="recoveryChartPG2"></canvas></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel rc-block">
+        <h3 class="rc-title"><span>PG</span> PG3</h3>
+        <div class="rc-row">
+          <div class="rc-table-wrap">
+            <table class="data-table rc-table">
+              <thead>
+                <tr><th>Week</th><th>Good Fruit Incoming</th><th>Defect Handling</th><th>Defect Plantation</th><th>Defect Others</th><th>Potensi Recovery A</th><th>Buah 10mg</th><th>Actual Recovery A</th></tr>
+              </thead>
+              <tbody id="recoveryBodyPG3">
+                <tr><td colspan="8" style="text-align:center;padding:24px;">Memuat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rc-chart">
+            <h4>Progress Potensi &amp; Actual Recovery A - PG3</h4>
+            <div class="rc-canvas"><canvas id="recoveryChartPG3"></canvas></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel rc-block">
+        <h3 class="rc-title"><span>PG</span> PG4</h3>
+        <div class="rc-row">
+          <div class="rc-table-wrap">
+            <table class="data-table rc-table">
+              <thead>
+                <tr><th>Week</th><th>Good Fruit Incoming</th><th>Defect Handling</th><th>Defect Plantation</th><th>Defect Others</th><th>Potensi Recovery A</th><th>Buah 10mg</th><th>Actual Recovery A</th></tr>
+              </thead>
+              <tbody id="recoveryBodyPG4">
+                <tr><td colspan="8" style="text-align:center;padding:24px;">Memuat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rc-chart">
+            <h4>Progress Potensi &amp; Actual Recovery A - PG4</h4>
+            <div class="rc-canvas"><canvas id="recoveryChartPG4"></canvas></div>
+          </div>
+        </div>
+      </section>
 
     <!-- ================= FOOTER ================= -->
 
     <footer class="footer">
-
-      QC Banana • Analisis Perbandingan Potensi dan Aktual Recovery A
-
+      QC Banana • Analisis Kebersihan Buah
     </footer>
 
   </main>
 
 
-  <!-- ================================================= -->
-  <!-- LOGIN MODAL                                      -->
-  <!-- ================================================= -->
+  <!-- ================= LOGIN MODAL ================= -->
 
-  <div
-    id="loginModal"
-    class="modal hidden">
+  <div id="loginModal" class="modal hidden">
 
     <div
       class="modal-backdrop"
@@ -397,45 +324,33 @@
         🔐
       </div>
 
-      <h2>
-        Login Petugas
-      </h2>
+      <h2>Login Petugas</h2>
 
       <p>
-        Masuk untuk mendapatkan akses
-        upload data Incoming by Hand.
+        Masuk untuk mendapatkan akses Petugas QC Banana.
       </p>
 
       <form id="loginForm">
 
-        <label>
-          Username
-        </label>
+        <label>Username</label>
 
         <input
           id="username"
           required>
 
-        <label>
-          Password
-        </label>
+        <label>Password</label>
 
         <input
           id="password"
           type="password"
           required>
 
-        <div
-          id="loginError"
-          class="form-error hidden">
-        </div>
+        <div id="loginError" class="form-error hidden"></div>
 
         <button
           class="btn btn-primary btn-full"
           type="submit">
-
           Login
-
         </button>
 
       </form>
@@ -445,10 +360,10 @@
   </div>
 
 
-  <!-- ================= SCRIPT UTAMA ================= -->
+  <!-- ================= SCRIPT ================= -->
 
-<script src="../js/script.js"></script>
-<script src="../js/incoming-by-hand.js"></script>
+  <script src="../js/script.js"></script>
+  <script src="../js/recovery-a.js"></script>
 
 </body>
 </html>
