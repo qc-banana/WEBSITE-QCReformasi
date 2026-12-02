@@ -1,4 +1,3 @@
-
 // =========================================
 // CALIBRATION HAND ATAS
 // KONFIGURASI DAN FUNGSI DASAR
@@ -1348,6 +1347,9 @@ async function uploadCalibrationExcel(file) {
       }
     }
 
+    // Perbarui ringkasan untuk dashboard
+    try { await qcSupabase.rpc("refresh_kebersihan_summary"); } catch (e) { console.error(e); }
+
     // Muat ulang data halaman
     await loadCalibrationData();
 
@@ -1579,4 +1581,155 @@ function changeCalibrationPage(page) {
 
   calibrationCurrentPage = page;
   renderCalibrationTable();
+}
+
+
+// =========================================
+// DASHBOARD - GRAFIK CALIBRATION PER PG DAN PH
+// Data diringkas di Supabase (calibration-dashboard.sql)
+// =========================================
+
+let dashboardCalibrationRows = [];
+let dashboardCalibrationYear = null;
+const dashboardCalibrationCharts = {};
+const DASHBOARD_CALIBRATION_PGS = ["PG 1", "PG 2", "PG 3", "PG 4"];
+
+function dashboardCalibrationId(pg) {
+  return pg.replace(/\D/g, "");   // "PG 1" -> "1"
+}
+
+// Ubah ringkasan menjadi data mingguan (persen) untuk satu PG dan PH
+function dashboardCalibrationWeekly(pg, ph = null) {
+  const totals = {};
+
+  dashboardCalibrationRows.forEach(row => {
+    if (row.yr !== dashboardCalibrationYear) return;
+    if (row.pg !== pg) return;
+    if (ph !== null && row.ph !== ph) return;
+
+    totals[row.wk] ??= { uc: 0, goodCall: 0, oc: 0 };
+    totals[row.wk].uc += row.uc;
+    totals[row.wk].goodCall += row.good;
+    totals[row.wk].oc += row.oc;
+  });
+
+  return Object.keys(totals)
+    .map(Number)
+    .sort((a, b) => a - b)
+    .map(week => {
+      const t = totals[week];
+      const total = t.uc + t.goodCall + t.oc;
+
+      return {
+        week,
+        uc: total ? (t.uc / total) * 100 : 0,
+        goodCall: total ? (t.goodCall / total) * 100 : 0,
+        oc: total ? (t.oc / total) * 100 : 0
+      };
+    })
+    .slice(-5);
+}
+
+function dashboardCalibrationDraw(chartKey, canvasId, weeklyData) {
+  const canvas = document.getElementById(canvasId);
+  const empty = document.getElementById(`${canvasId}Empty`);
+  if (!canvas) return;
+
+  dashboardCalibrationCharts[chartKey]?.destroy();
+  delete dashboardCalibrationCharts[chartKey];
+
+  if (!weeklyData.length) {
+    canvas.style.display = "none";
+    if (empty) empty.style.display = "block";
+    return;
+  }
+
+  canvas.style.display = "";
+  if (empty) empty.style.display = "none";
+
+  // Tampilan sama dengan halaman PG; matikan label angka dari plugin dashboard
+  const config = getCalibrationChartConfig(weeklyData);
+  config.options.plugins.datalabels = { display: false };
+
+  dashboardCalibrationCharts[chartKey] = new Chart(canvas, config);
+}
+
+function dashboardCalibrationDrawPH(pg) {
+  const id = dashboardCalibrationId(pg);
+  const select = document.getElementById(`dashboardCalPHSelect${id}`);
+  const title = document.getElementById(`dashboardCalPHTitle${id}`);
+  const ph = select?.value || "";
+
+  if (title) title.textContent = `Persentase Calibration ${ph || "PH"}`;
+
+  dashboardCalibrationDraw(
+    `ph-${id}`,
+    `dashboardCalPH${id}`,
+    ph ? dashboardCalibrationWeekly(pg, ph) : []
+  );
+}
+
+async function renderDashboardCalibration() {
+  if (!document.getElementById("dashboardCalibrationGrid")) return;
+
+  try {
+    if (!qcSupabase) throw new Error("Supabase belum terhubung.");
+
+    const { data, error } = await qcSupabase.rpc("get_calibration_summary");
+    if (error) throw error;
+
+    dashboardCalibrationRows = (data || []).map(r => ({
+      pg: normalizeCalibrationPG(r.pg),
+      ph: normalizeCalibrationPH(r.ph),
+      yr: Number(r.yr),
+      wk: Number(r.wk),
+      uc: Number(r.uc) || 0,
+      good: Number(r.good) || 0,
+      oc: Number(r.oc) || 0
+    })).filter(r => r.pg && r.ph);
+
+    dashboardCalibrationYear = dashboardCalibrationRows.length
+      ? Math.max(...dashboardCalibrationRows.map(r => r.yr))
+      : null;
+
+    const yearEl = document.getElementById("dashboardCalibrationYear");
+    if (yearEl) yearEl.textContent = dashboardCalibrationYear ?? "-";
+
+    DASHBOARD_CALIBRATION_PGS.forEach(pg => {
+      const id = dashboardCalibrationId(pg);
+
+      // Grafik PG (gabungan semua PH)
+      dashboardCalibrationDraw(
+        `pg-${id}`, `dashboardCalPG${id}`, dashboardCalibrationWeekly(pg)
+      );
+
+      // Pilihan PH dari data PG ini
+      const select = document.getElementById(`dashboardCalPHSelect${id}`);
+      if (!select) return;
+
+      const phs = [...new Set(
+        dashboardCalibrationRows.filter(r => r.pg === pg).map(r => r.ph)
+      )].sort((a, b) => a.localeCompare(b, "id", { numeric: true }));
+
+      select.innerHTML = phs.map(ph =>
+        `<option value="${escapeCalibrationHTML(ph)}">${escapeCalibrationHTML(ph)}</option>`
+      ).join("");
+
+      if (select.dataset.bound !== "true") {
+        select.dataset.bound = "true";
+        select.addEventListener("change", () => dashboardCalibrationDrawPH(pg));
+      }
+
+      dashboardCalibrationDrawPH(pg);
+    });
+  } catch (error) {
+    console.error("Gagal memuat grafik Calibration dashboard:", error);
+  }
+}
+
+// Berjalan otomatis hanya jika dashboard punya bagian Calibration
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", renderDashboardCalibration);
+} else {
+  renderDashboardCalibration();
 }

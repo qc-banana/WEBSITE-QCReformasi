@@ -3,7 +3,7 @@
 // =========================================
 (() => {
   const SELISIH_WEEK = 2;   // Buah 10 MG: week aktual + 2
-  const JUMLAH_WEEK = 5;
+  const JUMLAH_WEEK = 6;
   const PGS = ["PG1", "PG2", "PG3", "PG4"];
 
   const toPG = value => {
@@ -148,6 +148,7 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
+            datalabels: { display: false },   // dashboard memuat plugin label; matikan di sini
             legend: { position: "bottom", labels: { boxWidth: 14 } },
             tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatPct(c.raw)}` } }
           },

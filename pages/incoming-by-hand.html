@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="id">
 <head>
@@ -17,6 +16,14 @@
 
   <!-- Chart -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    .kb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .kb-card { border: 1px solid #dfe6e2; border-radius: 14px; padding: 16px; background: #fff; }
+    .kb-card h3 { font-size: 15px; margin-bottom: 10px; }
+    .kb-wrap { position: relative; height: 300px; }
+    @media (max-width: 900px) { .kb-grid { grid-template-columns: 1fr; } }
+  </style>
 
 </head>
 
@@ -323,8 +330,7 @@
           </h2>
 
           <p>
-            Visualisasi data Incoming by Hand
-            berdasarkan tahun dan PG.
+            Persentase Bad dan Good Incoming per PG pada 10 week terakhir.
           </p>
 
         </div>
@@ -340,26 +346,15 @@
 
       </div>
 
-      <div class="propping-chart-card">
-
-        <div class="chart-card-title">
-
-          <h3>
-            Incoming by Hand
-          </h3>
-
-          <p>
-            Grafik monitoring Incoming by Hand.
-          </p>
-
+      <div class="kb-grid">
+        <div class="kb-card">
+          <h3>Bad Incoming Fruit per PG</h3>
+          <div class="kb-wrap"><canvas id="incomingBadChart"></canvas></div>
         </div>
-
-        <div class="propping-chart-wrap">
-
-          <canvas id="incomingHandChart"></canvas>
-
+        <div class="kb-card">
+          <h3>Good Incoming Fruit per PG</h3>
+          <div class="kb-wrap"><canvas id="incomingGoodChart"></canvas></div>
         </div>
-
       </div>
 
     </section>
@@ -743,6 +738,7 @@
 
 <script src="../js/script.js"></script>
 <script src="../js/incoming-by-hand.js"></script>
+<script src="../js/incoming-chart.js"></script>
 
 </body>
 </html>

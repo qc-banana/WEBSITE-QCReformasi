@@ -1,4 +1,3 @@
-
 /* =====================================================
    DATA PRODUKSI - QC BANANA
    Supabase + Upload Excel + Filter + Tabel
@@ -400,6 +399,10 @@ async function dataProduksiUploadExcel(file) {
     }
 
     dataProduksiCurrentPage = 1;
+
+    // Perbarui ringkasan (grafik Recovery, Kebersihan, dll.)
+    try { await qcSupabase.rpc("refresh_kebersihan_summary"); } catch (e) { console.error(e); }
+    dataProduksiRenderTrend(true);
 
     await dataProduksiRefreshFilterOptions();
     await loadDataProduksiData(1);
@@ -888,10 +891,293 @@ async function initDataProduksi() {
   setupDataProduksiUpload();
   setupDataProduksiFilters();
 
+  dataProduksiRenderTrend();   // grafik tren (tidak menahan tabel)
+
+  // Grafik tren ikut filter Tahun dan PG
+  ["dataProduksiYearFilter", "dataProduksiPGFilter"].forEach(id =>
+    dataProduksiEl(id)?.addEventListener("change", () => dataProduksiRenderTrend()));
+
+  dataProduksiEl("dataProduksiFilterReset")?.addEventListener(
+    "click", () => dataProduksiRenderTrend());
+
   await dataProduksiRefreshFilterOptions();
   await loadDataProduksiData(1);
 
   console.log("Data Produksi berhasil diinisialisasi.");
 }
 
+/* =====================================================
+   GRAFIK TREN RECOVERY MINGGUAN PER PG
+   Data diringkas di Supabase (produksi-trend.sql)
+===================================================== */
+
+const DATA_PRODUKSI_TREND_WEEKS = 8;
+const DATA_PRODUKSI_TREND_PGS = ["PG1", "PG2", "PG3", "PG4"];
+let dataProduksiTrendCharts = {};
+let dataProduksiTrendRows = null;   // disimpan agar ganti filter tidak mengunduh ulang
+
+function dataProduksiLoadChartJs() {
+  if (typeof Chart !== "undefined") return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/chart.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Chart.js gagal dimuat."));
+    document.head.appendChild(script);
+  });
+}
+
+function dataProduksiEnsureTrendSection() {
+  let section = dataProduksiEl("dataProduksiTrendSection");
+  if (section) return section;
+
+  const tbody = dataProduksiEl("dataProduksiTableBody");
+  const anchor =
+    tbody?.closest("section") ||
+    tbody?.closest(".table-wrap") ||
+    tbody?.closest("table");
+
+  if (!anchor) return null;
+
+  if (!dataProduksiEl("dataProduksiTrendStyle")) {
+    const style = document.createElement("style");
+    style.id = "dataProduksiTrendStyle";
+    style.textContent = `
+      .dp-trend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 16px; }
+      .dp-trend-card { border: 1px solid #dfe6e2; border-radius: 14px; padding: 16px; background: #fff; }
+      .dp-trend-card h3 { font-size: 15px; margin-bottom: 10px; }
+      .dp-trend-wrap { position: relative; height: 300px; }
+      .dp-trend-section { margin-bottom: 20px; }
+      @media (max-width: 900px) { .dp-trend-grid { grid-template-columns: 1fr; } }
+    `;
+    document.head.appendChild(style);
+  }
+
+  section = document.createElement("section");
+  section.id = "dataProduksiTrendSection";
+  section.className = "panel dp-trend-section";
+  section.innerHTML = `
+    <div class="panel-header chart-header">
+      <div>
+        <span class="eyebrow">TREN RECOVERY</span>
+        <h2>📈 Tren Recovery Mingguan per PG</h2>
+        <p>Rata-rata Rec. Packable, Class A, C3A Export, dan Finger pada ${DATA_PRODUKSI_TREND_WEEKS} week terakhir. <b id="dataProduksiTrendInfo"></b></p>
+      </div>
+    </div>
+    <div class="dp-trend-grid" id="dataProduksiTrendGrid">
+      ${DATA_PRODUKSI_TREND_PGS.map(pg => `
+        <div class="dp-trend-card">
+          <h3>Tren Recovery - ${pg}</h3>
+          <div class="dp-trend-wrap"><canvas id="dataProduksiTrend${pg}"></canvas></div>
+        </div>`).join("")}
+    </div>
+  `;
+
+  anchor.parentNode.insertBefore(section, anchor);
+  return section;
+}
+
+async function dataProduksiRenderTrend(refetch = false) {
+  try {
+    if (!qcSupabase) return;
+
+    const section = dataProduksiEnsureTrendSection();
+    if (!section) return;
+
+    await dataProduksiLoadChartJs();
+
+    if (refetch || !dataProduksiTrendRows) {
+      const { data, error } = await qcSupabase.rpc("get_production_weekly");
+      if (error) throw error;
+
+      dataProduksiTrendRows = (data || []).map(r => ({
+        pg: String(r.pg ?? "").toUpperCase().replace(/\s+/g, ""),
+        key: Number(r.yr) * 100 + Number(r.wk),
+        pack: r.pack === null ? null : Number(r.pack),
+        classA: r.class_a === null ? null : Number(r.class_a),
+        c3a: r.c3a === null ? null : Number(r.c3a),
+        finger: r.finger === null ? null : Number(r.finger)
+      }));
+    }
+
+    const rows = dataProduksiTrendRows;
+
+    // Ikut filter Tahun dan PG di atas tabel
+    const filters = dataProduksiGetFilters();
+    const pgMatch = String(filters.pg).toUpperCase().replace(/\s+/g, "").match(/^PG([1-4])$/);
+    const selectedPG = pgMatch ? `PG${pgMatch[1]}` : null;
+    const selectedYear = filters.year === "all" ? null : Number(filters.year);
+
+    const weeks = [...new Set(rows
+      .filter(r => selectedYear === null || Math.floor(r.key / 100) === selectedYear)
+      .map(r => r.key))]
+      .sort((a, b) => a - b)
+      .slice(-DATA_PRODUKSI_TREND_WEEKS);
+
+    const info = dataProduksiEl("dataProduksiTrendInfo");
+    if (info) {
+      info.textContent =
+        `Filter: ${selectedYear ?? "Semua Tahun"} • ${selectedPG ?? "Semua PG"}`;
+    }
+
+    const grid = dataProduksiEl("dataProduksiTrendGrid");
+    if (grid) grid.style.gridTemplateColumns = selectedPG ? "minmax(0, 1fr)" : "";
+
+    const label = key => `${String(Math.floor(key / 100)).slice(-2)}' ${key % 100}`;
+    const pct = v => v === null || v === undefined ? "-" : `${v.toFixed(1).replace(".", ",")}%`;
+
+    const lines = [
+      ["Rec. Packable", "pack", "#7f7f7f"],
+      ["Rec. Class A", "classA", "#2e7d32"],
+      ["Rec. C3A Export", "c3a", "#1565c0"],
+      ["Rec. Finger", "finger", "#ef6c00"]
+    ];
+
+    DATA_PRODUKSI_TREND_PGS.forEach(pg => {
+      const canvas = dataProduksiEl(`dataProduksiTrend${pg}`);
+      if (!canvas) return;
+
+      // Hanya tampilkan PG yang dipilih
+      const hidden = selectedPG !== null && selectedPG !== pg;
+      const card = canvas.closest(".dp-trend-card");
+      if (card) card.style.display = hidden ? "none" : "";
+
+      if (hidden) {
+        dataProduksiTrendCharts[pg]?.destroy();
+        delete dataProduksiTrendCharts[pg];
+        return;
+      }
+
+      const datasets = lines.map(([name, field, color]) => ({
+        label: name,
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: 3,
+        pointRadius: 3,
+        tension: 0.3,
+        spanGaps: false,
+        data: weeks.map(week => {
+          const row = rows.find(r => r.pg === pg && r.key === week);
+          return row ? row[field] : null;
+        })
+      }));
+
+      dataProduksiTrendCharts[pg]?.destroy();
+      dataProduksiTrendCharts[pg] = new Chart(canvas, {
+        type: "line",
+        data: { labels: weeks.map(label), datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            datalabels: { display: false },
+            legend: { position: "bottom" },
+            tooltip: { callbacks: { label: c => `${c.dataset.label}: ${pct(c.raw)}` } }
+          },
+          scales: { y: { min: 0, max: 100, ticks: { callback: v => `${v}%` } } }
+        }
+      });
+    });
+  } catch (error) {
+    console.error("Gagal memuat grafik tren Data Produksi:", error);
+  }
+}
+
 document.addEventListener("DOMContentLoaded", initDataProduksi);
+
+
+// =========================================
+// DASHBOARD - TREN RECOVERY DATA PRODUKSI
+// Berjalan hanya jika dashboard punya bagiannya
+// =========================================
+(() => {
+  const PRODUKSI_WEEKS = 8;
+  const PGS = ["PG1", "PG2", "PG3", "PG4"];
+
+  const el = id => document.getElementById(id);
+  const toPG = v => {
+    const m = String(v ?? "").toUpperCase().replace(/\s+/g, "").match(/^PG([1-4])/);
+    return m ? `PG${m[1]}` : null;
+  };
+  const pct = v => v === null || v === undefined ? "-" : `${v.toFixed(1).replace(".", ",")}%`;
+  const weekLabel = key => `${String(Math.floor(key / 100)).slice(-2)}' ${key % 100}`;
+
+  const baseOptions = () => ({
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      datalabels: { display: false },   // plugin label di dashboard dimatikan
+      legend: { position: "bottom" },
+      tooltip: { callbacks: { label: c => `${c.dataset.label}: ${pct(c.raw)}` } }
+    },
+    scales: { y: { min: 0, max: 100, ticks: { callback: v => `${v}%` } } }
+  });
+
+
+  // ---------- Data Produksi: tren Recovery per PG ----------
+  async function renderProduksi() {
+    if (!el("dashboardProduksiGrid")) return;
+
+    const { data, error } = await qcSupabase.rpc("get_production_weekly");
+    if (error) throw error;
+
+    const rows = (data || []).map(r => ({
+      pg: toPG(r.pg),
+      key: Number(r.yr) * 100 + Number(r.wk),
+      pack: r.pack === null ? null : Number(r.pack),
+      classA: r.class_a === null ? null : Number(r.class_a),
+      c3a: r.c3a === null ? null : Number(r.c3a),
+      finger: r.finger === null ? null : Number(r.finger)
+    }));
+
+    const weeks = [...new Set(rows.map(r => r.key))]
+      .sort((a, b) => a - b)
+      .slice(-PRODUKSI_WEEKS);
+
+    const lines = [
+      ["Rec. Packable", "pack", "#7f7f7f"],
+      ["Rec. Class A", "classA", "#2e7d32"],
+      ["Rec. C3A Export", "c3a", "#1565c0"],
+      ["Rec. Finger", "finger", "#ef6c00"]
+    ];
+
+    PGS.forEach(pg => {
+      const canvas = el(`dashboardProduksi${pg}`);
+      if (!canvas) return;
+
+      new Chart(canvas, {
+        type: "line",
+        data: {
+          labels: weeks.map(weekLabel),
+          datasets: lines.map(([label, field, color]) => ({
+            label,
+            borderColor: color,
+            backgroundColor: color,
+            borderWidth: 3,
+            pointRadius: 3,
+            tension: 0.3,
+            spanGaps: false,
+            data: weeks.map(w => {
+              const row = rows.find(r => r.pg === pg && r.key === w);
+              return row ? row[field] : null;
+            })
+          }))
+        },
+        options: baseOptions()
+      });
+    });
+  }
+
+  async function init() {
+    if (typeof qcSupabase === "undefined" || !qcSupabase) return;
+    try {
+      await renderProduksi();
+    } catch (error) {
+      console.error("Gagal memuat grafik dashboard:", error);
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

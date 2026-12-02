@@ -4596,26 +4596,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupCalibration();
   }
 
-  await dashboard();
+    const hasil = await Promise.allSettled([
+    // Propping harus menunggu dashboard() selesai
+    dashboard().then(() => {
+      if (document.getElementById("dashboardProppingCharts")) {
+        return window.renderDashboardPropping?.();
+      }
+    }),
+    document.getElementById("dashboardBICharts") && renderDashboardBICharts(),
+    document.getElementById("dashboardAgronomiChartGrid") && renderDashboardAgronomi(),
+    document.getElementById("dashboardBuahChartGrid") && renderDashboardBuah()
+  ]);
 
-  if (document.getElementById("dashboardBICharts")) {
-    await renderDashboardBICharts();
-  }
-
-  if (document.getElementById("dashboardAgronomiChartGrid")) {
-    await renderDashboardAgronomi();
-  }
-
-  if (document.getElementById("dashboardProppingCharts")) {
-    if (typeof window.renderDashboardPropping === "function") {
-      await window.renderDashboardPropping();
-    }
-  }
-
-  // Panggil grafik Buah 10 MG Dashboard
-  if (document.getElementById("dashboardBuahChartGrid")) {
-    await renderDashboardBuah();
-  }
+  hasil.filter(h => h.status === "rejected")
+       .forEach(h => console.error("Gagal memuat dashboard:", h.reason));
 });
 
 async function importPropping(file) {
@@ -4665,15 +4659,6 @@ async function importPropping(file) {
 
     console.log("📊 Total baris Excel:", allRows.length);
 
-    /*
-      Struktur Excel:
-      Baris 1-4 = bagian atas/template
-      Baris 5   = header
-      Baris 6+  = data
-
-      Jadi kita mulai dari index 5
-      karena JavaScript dimulai dari index 0.
-    */
     const dataRows = allRows
       .slice(5)
       .filter(row => {

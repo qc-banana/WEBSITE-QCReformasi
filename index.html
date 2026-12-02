@@ -5,6 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QC Banana Plantation - Quality Control</title>
   <link rel="stylesheet" href="css/style.css">
+  <style>
+    .kb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 16px; }
+    .kb-card { border: 1px solid #dfe6e2; border-radius: 14px; padding: 16px; background: #fff; }
+    .kb-card h3 { font-size: 15px; margin-bottom: 10px; }
+    .kb-wrap { position: relative; height: 300px; }
+    .dashboard-kebersihan-section, .dashboard-recovery-section, .dashboard-incoming-section, .dashboard-produksi-section { margin-bottom: 20px; }
+    @media (max-width: 900px) { .kb-grid { grid-template-columns: 1fr; } }
+    .cal-grid { display: grid; gap: 20px; margin-top: 16px; }
+    .cal-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .cal-sub { font-size: 12px; color: #7b8981; margin: 0 0 10px; }
+    .cal-ph-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+    .cal-ph-head h3 { margin: 0; }
+    .cal-select { font-size: 12px; font-weight: 700; color: #4b5b53; display: flex; align-items: center; gap: 6px; }
+    .cal-select select { padding: 6px 10px; border: 1px solid #dfe6e2; border-radius: 8px; font-size: 13px; background: #fff; }
+    .cal-empty { text-align: center; padding: 40px 0; color: #7b8981; }
+    @media (max-width: 900px) { .cal-row { grid-template-columns: 1fr; } }
+  </style>
 </head>
 <body>
   <div id="sidebarOverlay" class="sidebar-overlay"></div>
@@ -126,6 +143,66 @@
         <p>Dashboard selalu mengambil <b>tahun paling terbaru yang tersedia di data</b>, bukan tahun yang ditulis manual.</p>
       </div>
       <div class="latest-year-badge">📅 <span id="latestYearBadge">-</span></div>
+    </section>
+
+    <!-- ANALISIS KEBERSIHAN BUAH -->
+    <section class="dashboard-kebersihan-section panel">
+      <div class="panel-header chart-header">
+        <div>
+          <span class="eyebrow">ANALISIS KEBERSIHAN BUAH</span>
+          <h2>Kebersihan Buah 10 MG vs Incoming</h2>
+          <p>Perbandingan Hand Bersih Buah 10 MG dan Good Incoming per PG pada 5 week terakhir.</p>
+        </div>
+        <a href="pages/kebersihan-buah.html" class="mini-link">Kelola →</a>
+      </div>
+      <div class="kb-grid">
+        <div class="kb-card">
+          <h3>Kebersihan Buah 10 MG vs Incoming - PG1</h3>
+          <div class="kb-wrap"><canvas id="kebersihanChartPG1"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Kebersihan Buah 10 MG vs Incoming - PG2</h3>
+          <div class="kb-wrap"><canvas id="kebersihanChartPG2"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Kebersihan Buah 10 MG vs Incoming - PG3</h3>
+          <div class="kb-wrap"><canvas id="kebersihanChartPG3"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Kebersihan Buah 10 MG vs Incoming - PG4</h3>
+          <div class="kb-wrap"><canvas id="kebersihanChartPG4"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANALISIS RECOVERY A -->
+    <section class="dashboard-recovery-section panel">
+      <div class="panel-header chart-header">
+        <div>
+          <span class="eyebrow">ANALISIS RECOVERY A</span>
+          <h2>Progress Potensi dan Actual Recovery A</h2>
+          <p>Potensi Recovery A, Buah 10 MG, dan Actual Recovery A per PG pada 6 week terakhir.</p>
+        </div>
+        <a href="pages/recovery-a.html" class="mini-link">Kelola →</a>
+      </div>
+      <div class="kb-grid">
+        <div class="kb-card">
+          <h3>Progress Potensi &amp; Actual Recovery A - PG1</h3>
+          <div class="kb-wrap"><canvas id="recoveryChartPG1"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Progress Potensi &amp; Actual Recovery A - PG2</h3>
+          <div class="kb-wrap"><canvas id="recoveryChartPG2"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Progress Potensi &amp; Actual Recovery A - PG3</h3>
+          <div class="kb-wrap"><canvas id="recoveryChartPG3"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Progress Potensi &amp; Actual Recovery A - PG4</h3>
+          <div class="kb-wrap"><canvas id="recoveryChartPG4"></canvas></div>
+        </div>
+      </div>
     </section>
 
     <section class="dashboard-grid">
@@ -363,6 +440,157 @@
     </section>
 
 
+    <!-- DASHBOARD CALIBRATION HAND ATAS -->
+    <section class="dashboard-calibration-section panel">
+      <div class="panel-header chart-header">
+        <div>
+          <span class="eyebrow">DATA QC PH</span>
+          <h2>Calibration Hand Atas per PG dan PH</h2>
+          <p>Persentase UC, Good Call, dan OC pada 5 week terakhir di tahun <b id="dashboardCalibrationYear">-</b>. PG di kiri, PH pilihan di kanan.</p>
+        </div>
+      </div>
+      <div id="dashboardCalibrationGrid" class="cal-grid">
+        <div class="cal-row">
+          <div class="kb-card">
+            <div class="cal-ph-head">
+              <h3>Calibration PG 1</h3>
+              <a href="pages/pg1.html" class="mini-link">Kelola →</a>
+            </div>
+            <p class="cal-sub">Gabungan seluruh PH di PG 1</p>
+            <div class="kb-wrap"><canvas id="dashboardCalPG1"></canvas></div>
+            <div id="dashboardCalPG1Empty" class="cal-empty" style="display:none;">Belum ada data.</div>
+          </div>
+          <div class="kb-card">
+            <div class="cal-ph-head">
+              <h3 id="dashboardCalPHTitle1">Persentase Calibration PH</h3>
+              <label class="cal-select">PH
+                <select id="dashboardCalPHSelect1"></select>
+              </label>
+            </div>
+            <div class="kb-wrap"><canvas id="dashboardCalPH1"></canvas></div>
+            <div id="dashboardCalPH1Empty" class="cal-empty" style="display:none;">Belum ada data untuk PH ini.</div>
+          </div>
+        </div>
+        <div class="cal-row">
+          <div class="kb-card">
+            <div class="cal-ph-head">
+              <h3>Calibration PG 2</h3>
+              <a href="pages/pg2.html" class="mini-link">Kelola →</a>
+            </div>
+            <p class="cal-sub">Gabungan seluruh PH di PG 2</p>
+            <div class="kb-wrap"><canvas id="dashboardCalPG2"></canvas></div>
+            <div id="dashboardCalPG2Empty" class="cal-empty" style="display:none;">Belum ada data.</div>
+          </div>
+          <div class="kb-card">
+            <div class="cal-ph-head">
+              <h3 id="dashboardCalPHTitle2">Persentase Calibration PH</h3>
+              <label class="cal-select">PH
+                <select id="dashboardCalPHSelect2"></select>
+              </label>
+            </div>
+            <div class="kb-wrap"><canvas id="dashboardCalPH2"></canvas></div>
+            <div id="dashboardCalPH2Empty" class="cal-empty" style="display:none;">Belum ada data untuk PH ini.</div>
+          </div>
+        </div>
+        <div class="cal-row">
+          <div class="kb-card">
+            <div class="cal-ph-head">
+              <h3>Calibration PG 3</h3>
+              <a href="pages/pg3.html" class="mini-link">Kelola →</a>
+            </div>
+            <p class="cal-sub">Gabungan seluruh PH di PG 3</p>
+            <div class="kb-wrap"><canvas id="dashboardCalPG3"></canvas></div>
+            <div id="dashboardCalPG3Empty" class="cal-empty" style="display:none;">Belum ada data.</div>
+          </div>
+          <div class="kb-card">
+            <div class="cal-ph-head">
+              <h3 id="dashboardCalPHTitle3">Persentase Calibration PH</h3>
+              <label class="cal-select">PH
+                <select id="dashboardCalPHSelect3"></select>
+              </label>
+            </div>
+            <div class="kb-wrap"><canvas id="dashboardCalPH3"></canvas></div>
+            <div id="dashboardCalPH3Empty" class="cal-empty" style="display:none;">Belum ada data untuk PH ini.</div>
+          </div>
+        </div>
+        <div class="cal-row">
+          <div class="kb-card">
+            <div class="cal-ph-head">
+              <h3>Calibration PG 4</h3>
+              <a href="pages/pg4.html" class="mini-link">Kelola →</a>
+            </div>
+            <p class="cal-sub">Gabungan seluruh PH di PG 4</p>
+            <div class="kb-wrap"><canvas id="dashboardCalPG4"></canvas></div>
+            <div id="dashboardCalPG4Empty" class="cal-empty" style="display:none;">Belum ada data.</div>
+          </div>
+          <div class="kb-card">
+            <div class="cal-ph-head">
+              <h3 id="dashboardCalPHTitle4">Persentase Calibration PH</h3>
+              <label class="cal-select">PH
+                <select id="dashboardCalPHSelect4"></select>
+              </label>
+            </div>
+            <div class="kb-wrap"><canvas id="dashboardCalPH4"></canvas></div>
+            <div id="dashboardCalPH4Empty" class="cal-empty" style="display:none;">Belum ada data untuk PH ini.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- DASHBOARD INCOMING BAD DAN GOOD -->
+    <section class="dashboard-incoming-section panel">
+      <div class="panel-header chart-header">
+        <div>
+          <span class="eyebrow">DATA QC PH</span>
+          <h2>Bad dan Good Incoming per PG</h2>
+          <p>Persentase Bad dan Good Incoming Fruit per PG pada 10 week terakhir.</p>
+        </div>
+        <a href="pages/incoming-by-hand.html" class="mini-link">Kelola →</a>
+      </div>
+      <div class="kb-grid">
+        <div class="kb-card">
+          <h3>Bad Incoming Fruit per PG</h3>
+          <div class="kb-wrap"><canvas id="dashboardIncomingBad"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Good Incoming Fruit per PG</h3>
+          <div class="kb-wrap"><canvas id="dashboardIncomingGood"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD DATA PRODUKSI -->
+    <section class="dashboard-produksi-section panel">
+      <div class="panel-header chart-header">
+        <div>
+          <span class="eyebrow">DATA PRODUKSI</span>
+          <h2>Tren Recovery Mingguan per PG</h2>
+          <p>Rata-rata Rec. Packable, Class A, C3A Export, dan Finger pada 8 week terakhir.</p>
+        </div>
+        <a href="pages/data-produksi.html" class="mini-link">Kelola →</a>
+      </div>
+      <div id="dashboardProduksiGrid" class="kb-grid">
+        <div class="kb-card">
+          <h3>Tren Recovery - PG1</h3>
+          <div class="kb-wrap"><canvas id="dashboardProduksiPG1"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Tren Recovery - PG2</h3>
+          <div class="kb-wrap"><canvas id="dashboardProduksiPG2"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Tren Recovery - PG3</h3>
+          <div class="kb-wrap"><canvas id="dashboardProduksiPG3"></canvas></div>
+        </div>
+        <div class="kb-card">
+          <h3>Tren Recovery - PG4</h3>
+          <div class="kb-wrap"><canvas id="dashboardProduksiPG4"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+
     <section class="section-header">
       <div>
         <span class="eyebrow">MONITORING PLANTATION</span>
@@ -526,5 +754,10 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
 <script src="js/script.js"></script>
+<script src="js/calibration.js"></script>
+<script src="js/incoming-by-hand.js"></script>
+<script src="js/data-produksi.js"></script>
+<script src="js/kebersihan-buah.js"></script>
+<script src="js/recovery-a.js"></script>
 </body>
 </html>

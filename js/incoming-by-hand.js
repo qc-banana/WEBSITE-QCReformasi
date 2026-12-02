@@ -828,6 +828,9 @@ function setupIncomingHandFilters() {
 // =========================================
 
 async function setupIncomingHandPage() {
+  // Halaman lain (misal dashboard) tidak punya tabel Incoming
+  if (!incomingHandEl("incomingHandTableBody")) return;
+
   setupIncomingHandUpload();
   setupIncomingHandFilters();
 
@@ -852,3 +855,91 @@ if (document.readyState === "loading") {
 } else {
   setupIncomingHandPage();
 }
+
+
+// =========================================
+// DASHBOARD - BAD DAN GOOD INCOMING
+// Berjalan hanya jika dashboard punya bagiannya
+// =========================================
+(() => {
+  const INCOMING_WEEKS = 5;
+  const PGS = ["PG1", "PG2", "PG3", "PG4"];
+  const PG_COLORS = { PG1: "#4472c4", PG2: "#c0504d", PG3: "#9bbb59", PG4: "#4bacc6" };
+
+  const el = id => document.getElementById(id);
+  const toPG = v => {
+    const m = String(v ?? "").toUpperCase().replace(/\s+/g, "").match(/^PG([1-4])/);
+    return m ? `PG${m[1]}` : null;
+  };
+  const pct = v => v === null || v === undefined ? "-" : `${v.toFixed(1).replace(".", ",")}%`;
+  const weekLabel = key => `${String(Math.floor(key / 100)).slice(-2)}' ${key % 100}`;
+
+  const baseOptions = () => ({
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      datalabels: { display: false },   // plugin label di dashboard dimatikan
+      legend: { position: "bottom" },
+      tooltip: { callbacks: { label: c => `${c.dataset.label}: ${pct(c.raw)}` } }
+    },
+    scales: { y: { min: 0, max: 100, ticks: { callback: v => `${v}%` } } }
+  });
+
+
+  // ---------- Incoming: Bad dan Good per PG ----------
+  async function renderIncoming() {
+    if (!el("dashboardIncomingBad") && !el("dashboardIncomingGood")) return;
+
+    const { data, error } = await qcSupabase.rpc("get_incoming_week_summary");
+    if (error) throw error;
+
+    const map = new Map();
+    (data || []).forEach(r => {
+      const pg = toPG(r.pg);
+      const m = String(r.week ?? "").trim().match(/^(\d{2})\s*['’`]\s*(\d{1,2})$/);
+      if (!pg || !m) return;
+      map.set(`${pg}|${(2000 + Number(m[1])) * 100 + Number(m[2])}`, {
+        total: Number(r.total) || 0, bad: Number(r.bad) || 0, good: Number(r.good) || 0
+      });
+    });
+
+    const weeks = [...new Set([...map.entries()]
+      .filter(([, v]) => v.total > 0)
+      .map(([k]) => Number(k.split("|")[1])))]
+      .sort((a, b) => a - b)
+      .slice(-INCOMING_WEEKS);
+
+    [["dashboardIncomingBad", "bad"], ["dashboardIncomingGood", "good"]].forEach(([id, field]) => {
+      const canvas = el(id);
+      if (!canvas) return;
+
+      new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels: weeks.map(weekLabel),
+          datasets: PGS.map(pg => ({
+            label: pg,
+            backgroundColor: PG_COLORS[pg],
+            data: weeks.map(w => {
+              const v = map.get(`${pg}|${w}`);
+              return v && v.total > 0 ? v[field] / v.total * 100 : null;
+            })
+          }))
+        },
+        options: baseOptions()
+      });
+    });
+  }
+
+  async function init() {
+    if (typeof qcSupabase === "undefined" || !qcSupabase) return;
+    try {
+      await renderIncoming();
+    } catch (error) {
+      console.error("Gagal memuat grafik dashboard:", error);
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
