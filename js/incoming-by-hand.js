@@ -830,14 +830,12 @@ async function setupIncomingHandPage() {
   setupIncomingHandUpload();
   setupIncomingHandFilters();
 
-  // Muat tabel terlebih dahulu.
   try {
     await loadIncomingHandData(1);
   } catch (error) {
     console.error("Gagal inisialisasi tabel Incoming:", error);
   }
 
-  // Muat dropdown setelah tabel.
   try {
     await refreshIncomingHandTableFilterOptions();
   } catch (error) {
