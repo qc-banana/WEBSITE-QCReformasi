@@ -2597,3 +2597,237 @@ select {
 .calibration-sidebar-group.open .calibration-sidebar-submenu {
   display: flex;
 }
+
+/* ==========================================================================
+   12. GRAFIK ANALISIS (Kebersihan, Recovery A, Incoming, Data Produksi, Calibration dashboard)
+   ========================================================================== */
+
+/* Kartu grafik 2 kolom (Kebersihan, Incoming, Dashboard) */
+.kb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.kb-card {
+  border: 1px solid #dfe6e2;
+  border-radius: 14px;
+  padding: 16px;
+  background: #fff;
+}
+
+.kb-card h3 {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+.kb-wrap {
+  position: relative;
+  height: 300px;
+}
+
+.kebersihan-buah-table .kb-variance td:not(.kb-pg) {
+  background: #fff200;
+  font-weight: 700;
+}
+
+.dashboard-kebersihan-section,
+.dashboard-recovery-section,
+.dashboard-incoming-section,
+.dashboard-produksi-section {
+  margin-bottom: 20px;
+}
+
+/* Recovery A: tabel kiri, grafik kanan */
+.rc-block { margin-bottom: 20px; }
+
+.rc-title {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+
+.rc-title span {
+  background: #fff200;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-right: 6px;
+}
+
+.rc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.rc-table-wrap { overflow-x: auto; }
+
+.rc-table th,
+.rc-table td {
+  text-align: center;
+  font-size: 13px;
+  padding: 8px 6px;
+}
+
+.rc-table .rc-week { font-weight: 700; }
+
+.rc-chart {
+  border: 1px solid #dfe6e2;
+  border-radius: 14px;
+  padding: 14px;
+  background: #fff;
+}
+
+.rc-chart h4 {
+  font-size: 14px;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.rc-canvas {
+  position: relative;
+  height: 320px;
+}
+
+/* Data Produksi: tren recovery */
+.dp-trend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.dp-trend-card {
+  border: 1px solid #dfe6e2;
+  border-radius: 14px;
+  padding: 16px;
+  background: #fff;
+}
+
+.dp-trend-card h3 {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+.dp-trend-wrap {
+  position: relative;
+  height: 300px;
+}
+
+.dp-trend-section { margin-bottom: 20px; }
+
+/* Dashboard: grafik Calibration (PG kiri, PH kanan) */
+.cal-grid {
+  display: grid;
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.cal-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.cal-sub {
+  font-size: 12px;
+  color: #7b8981;
+  margin: 0 0 10px;
+}
+
+.cal-ph-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.cal-ph-head h3 { margin: 0; }
+
+.cal-select {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4b5b53;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-select select {
+  padding: 6px 10px;
+  border: 1px solid #dfe6e2;
+  border-radius: 8px;
+  font-size: 13px;
+  background: #fff;
+}
+
+.cal-empty {
+  text-align: center;
+  padding: 40px 0;
+  color: #7b8981;
+}
+
+/* Responsive grafik analisis */
+@media (max-width: 1000px) {
+  .rc-row { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+  .kb-grid,
+  .dp-trend-grid { grid-template-columns: 1fr; }
+  .cal-row { grid-template-columns: 1fr; }
+}
+
+/* Dashboard: grafik Bibit, Buah 10 MG, dan Top 5 Defect
+   Layar lebar = 2 kolom (2 baris untuk 4 PG), HP = 1 kolom */
+.dashboard-bars,
+.dash-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+}
+
+.dash-chart-grid { margin-top: 16px; }
+
+.dashboard-bars .bibit-single-chart { min-width: 0; }
+
+.dashboard-bars .chart-empty,
+.dash-chart-grid .chart-empty { grid-column: 1 / -1; }
+
+@media (max-width: 700px) {
+  .dashboard-bars,
+  .dash-chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+/* ==========================================================================
+   13. FILTER ATAS TETAP TERLIHAT (FREEZE) SAAT HALAMAN DI-SCROLL
+   Menempel tepat di bawah topbar. Filter khusus tabel (class "...table-filters"),
+   filter dashboard, dan elemen ber-class "no-sticky" tidak ikut menempel.
+   ========================================================================== */
+.filter-bar:not([class*="table-filters"]):not(.dashboard-agronomi-filter):not(.no-sticky) {
+  position: sticky;
+  top: 82px;                    /* sama dengan tinggi topbar */
+  z-index: 900;                 /* di bawah topbar (1000) dan sidebar */
+  box-shadow: 0 6px 16px rgba(18, 63, 42, 0.10);
+}
+
+@media (max-width: 800px) {
+  .filter-bar:not([class*="table-filters"]):not(.dashboard-agronomi-filter):not(.no-sticky) {
+    top: 72px;
+  }
+}
+
+/* HP: filter bertumpuk dan tinggi, jadi tidak ditempelkan agar layar tidak sempit */
+@media (max-width: 600px) {
+  .filter-bar:not([class*="table-filters"]):not(.dashboard-agronomi-filter):not(.no-sticky) {
+    position: static;
+    box-shadow: var(--shadow-card);
+  }
+}

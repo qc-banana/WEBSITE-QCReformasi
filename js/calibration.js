@@ -955,6 +955,51 @@ function getCalibrationRecordsByYear() {
 // KONFIGURASI TAMPILAN GRAFIK
 // =========================================
 
+// Angka persentase di atas batang / titik grafik (tanpa plugin tambahan)
+function calibrationValueLabels(options = {}) {
+  const rotate = !!options.rotate;
+  const size = options.size || 11;
+  const fmt = v => `${Number(v).toFixed(1).replace(".", ",")}%`;
+
+  return {
+    id: "calibrationValueLabels",
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.font = `600 ${size}px sans-serif`;
+
+      chart.data.datasets.forEach((dataset, i) => {
+        if (!chart.isDatasetVisible(i)) return;
+        const isLine = chart.getDatasetMeta(i).type === "line";
+
+        chart.getDatasetMeta(i).data.forEach((item, index) => {
+          const value = dataset.data[index];
+          if (value === null || value === undefined || isNaN(value)) return;
+
+          const { x, y } = item.getProps(["x", "y"], true);
+          ctx.fillStyle = isLine ? dataset.borderColor : "#2d3b33";
+
+          if (rotate) {
+            ctx.save();
+            ctx.translate(x, y - 5);
+            ctx.rotate(-Math.PI / 2);
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillText(fmt(value), 0, 0);
+            ctx.restore();
+          } else {
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(fmt(value), x, y - 5);
+          }
+        });
+      });
+
+      ctx.restore();
+    }
+  };
+}
+
 function getCalibrationChartConfig(weeklyData) {
   return {
     type: "bar",
@@ -987,9 +1032,12 @@ function getCalibrationChartConfig(weeklyData) {
       ]
     },
 
+    plugins: [calibrationValueLabels()],
+
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: { padding: { top: 20 } },
 
       interaction: {
         mode: "index",
@@ -997,6 +1045,8 @@ function getCalibrationChartConfig(weeklyData) {
       },
 
       plugins: {
+        datalabels: { display: false },
+
         legend: {
           display: true,
           position: "top"

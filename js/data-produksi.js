@@ -486,17 +486,36 @@ async function loadDataProduksiData(page = 1) {
     const from = (page - 1) * DATA_PRODUKSI_PAGE_SIZE;
     const to = from + DATA_PRODUKSI_PAGE_SIZE - 1;
 
-    let query = qcSupabase
+    // Baris data dan jumlah total diambil BERSAMAAN (dua permintaan paralel),
+    // sehingga tabel tampil tanpa menunggu penghitungan total.
+    let rowsQuery = qcSupabase
       .from(DATA_PRODUKSI_TABLE)
-      .select("id,row_data", { count: "exact" })
+      .select("id,row_data")
       .order("id", { ascending: true });
 
-    query = dataProduksiApplyMainFilters(query);
-    query = dataProduksiApplyTableFilters(query);
+    rowsQuery = dataProduksiApplyMainFilters(rowsQuery);
+    rowsQuery = dataProduksiApplyTableFilters(rowsQuery);
 
-    const { data, count, error } = await query.range(from, to);
+    let countQuery = qcSupabase
+      .from(DATA_PRODUKSI_TABLE)
+      .select("id", { count: "exact", head: true });
 
+    countQuery = dataProduksiApplyMainFilters(countQuery);
+    countQuery = dataProduksiApplyTableFilters(countQuery);
+
+    // Promise.resolve memulai permintaan sekarang (query Supabase baru dikirim saat di-await)
+    const countPromise = Promise.resolve(countQuery);
+
+    const { data, error } = await rowsQuery.range(from, to);
     if (error) throw error;
+
+    // Tampilkan tabel segera
+    dataProduksiRenderTable(data || []);
+
+    if (countLabel) countLabel.textContent = "Menghitung...";
+
+    const { count, error: countError } = await countPromise;
+    if (countError) throw countError;
 
     dataProduksiTotalRecords = count || 0;
 
@@ -504,8 +523,6 @@ async function loadDataProduksiData(page = 1) {
       1,
       Math.ceil(dataProduksiTotalRecords / DATA_PRODUKSI_PAGE_SIZE)
     );
-
-    dataProduksiRenderTable(data || []);
 
     if (countLabel) {
       countLabel.textContent =
@@ -700,7 +717,7 @@ async function dataProduksiRefreshFilterOptions() {
     while (true) {
       let query = qcSupabase
         .from(DATA_PRODUKSI_TABLE)
-        .select("row_data,week_filter,packing_house_filter")
+        .select("week_filter,packing_house_filter,lokasi:row_data->>Lokasi")
         .order("id", { ascending: true });
 
       // Data mengikuti filter utama Tahun dan PG
@@ -714,10 +731,8 @@ async function dataProduksiRefreshFilterOptions() {
       if (error) throw error;
 
       (data || []).forEach(item => {
-        const row = item.row_data || {};
-
         const week = String(item.week_filter ?? "").trim();
-        const lokasi = String(row["Lokasi"] ?? "").trim();
+        const lokasi = String(item.lokasi ?? "").trim();
         const ph = String(item.packing_house_filter ?? "").trim();
 
         // Week mengikuti Tahun dan PG
@@ -900,7 +915,8 @@ async function initDataProduksi() {
   dataProduksiEl("dataProduksiFilterReset")?.addEventListener(
     "click", () => dataProduksiRenderTrend());
 
-  await dataProduksiRefreshFilterOptions();
+  // Tabel dimuat lebih dulu; pilihan dropdown filter diisi di latar belakang
+  dataProduksiRefreshFilterOptions();
   await loadDataProduksiData(1);
 
   console.log("Data Produksi berhasil diinisialisasi.");
@@ -928,6 +944,51 @@ function dataProduksiLoadChartJs() {
   });
 }
 
+// Angka persentase di atas batang / titik grafik (tanpa plugin tambahan)
+function dataProduksiValueLabels(options = {}) {
+  const rotate = !!options.rotate;
+  const size = options.size || 11;
+  const fmt = v => `${Number(v).toFixed(1).replace(".", ",")}%`;
+
+  return {
+    id: "dataProduksiValueLabels",
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.font = `600 ${size}px sans-serif`;
+
+      chart.data.datasets.forEach((dataset, i) => {
+        if (!chart.isDatasetVisible(i)) return;
+        const isLine = chart.getDatasetMeta(i).type === "line";
+
+        chart.getDatasetMeta(i).data.forEach((item, index) => {
+          const value = dataset.data[index];
+          if (value === null || value === undefined || isNaN(value)) return;
+
+          const { x, y } = item.getProps(["x", "y"], true);
+          ctx.fillStyle = isLine ? dataset.borderColor : "#2d3b33";
+
+          if (rotate) {
+            ctx.save();
+            ctx.translate(x, y - 5);
+            ctx.rotate(-Math.PI / 2);
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillText(fmt(value), 0, 0);
+            ctx.restore();
+          } else {
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(fmt(value), x, y - 5);
+          }
+        });
+      });
+
+      ctx.restore();
+    }
+  };
+}
+
 function dataProduksiEnsureTrendSection() {
   let section = dataProduksiEl("dataProduksiTrendSection");
   if (section) return section;
@@ -939,20 +1000,6 @@ function dataProduksiEnsureTrendSection() {
     tbody?.closest("table");
 
   if (!anchor) return null;
-
-  if (!dataProduksiEl("dataProduksiTrendStyle")) {
-    const style = document.createElement("style");
-    style.id = "dataProduksiTrendStyle";
-    style.textContent = `
-      .dp-trend-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 16px; }
-      .dp-trend-card { border: 1px solid #dfe6e2; border-radius: 14px; padding: 16px; background: #fff; }
-      .dp-trend-card h3 { font-size: 15px; margin-bottom: 10px; }
-      .dp-trend-wrap { position: relative; height: 300px; }
-      .dp-trend-section { margin-bottom: 20px; }
-      @media (max-width: 900px) { .dp-trend-grid { grid-template-columns: 1fr; } }
-    `;
-    document.head.appendChild(style);
-  }
 
   section = document.createElement("section");
   section.id = "dataProduksiTrendSection";
@@ -1066,10 +1113,12 @@ async function dataProduksiRenderTrend(refetch = false) {
       dataProduksiTrendCharts[pg]?.destroy();
       dataProduksiTrendCharts[pg] = new Chart(canvas, {
         type: "line",
+        plugins: [dataProduksiValueLabels({ size: 10 })],
         data: { labels: weeks.map(label), datasets },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { top: 20 } },
           plugins: {
             datalabels: { display: false },
             legend: { position: "bottom" },
@@ -1106,8 +1155,9 @@ document.addEventListener("DOMContentLoaded", initDataProduksi);
   const baseOptions = () => ({
     responsive: true,
     maintainAspectRatio: false,
+    layout: { padding: { top: 20 } },
     plugins: {
-      datalabels: { display: false },   // plugin label di dashboard dimatikan
+      datalabels: { display: false },   // label bawaan plugin dimatikan, pakai label sendiri
       legend: { position: "bottom" },
       tooltip: { callbacks: { label: c => `${c.dataset.label}: ${pct(c.raw)}` } }
     },
@@ -1148,6 +1198,7 @@ document.addEventListener("DOMContentLoaded", initDataProduksi);
 
       new Chart(canvas, {
         type: "line",
+        plugins: [dataProduksiValueLabels({ size: 10 })],
         data: {
           labels: weeks.map(weekLabel),
           datasets: lines.map(([label, field, color]) => ({
