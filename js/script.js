@@ -1,6 +1,7 @@
 const BIBIT_KEY = "qcBananaBibitDetailed";
 const BIBIT_HEADERS_KEY = "qcBananaBibitHeaders";
 
+// Bersihkan data lama di browser (boleh dihapus setelah beberapa minggu)
 ["qcBananaLoggedIn", "qcBananaData_bibit", "qcBananaData_agronomi",
  "qcBananaData_bud", "qcBananaData_propping", "qcBananaData_buah"
 ].forEach(key => localStorage.removeItem(key));
@@ -32,6 +33,7 @@ function staff() {
 function setStaff(value) {
   currentStaff = value === true;
   updateProppingDocumentationUploadButton();
+  if (typeof window.updateDashboardDokUi === "function") window.updateDashboardDokUi();
 }
 
 function pageKey() {
@@ -79,6 +81,9 @@ function getBibit() {
   } catch (e) {
     console.error("Gagal membaca data Bibit dari browser:", e);
   }
+
+  // Jika belum ada data lokal,
+  // JANGAN gunakan dummy.
   return [];
 }
 
@@ -103,6 +108,7 @@ async function syncBibitToSupabase(rows){
     // Ambil header Excel
     const headers = getBibitHeaders();
 
+    // Simpan row_data sebagai ARRAY values
     const payload = rows.map(r => {
       const normalized = normalizeBibitRow(r);
 
@@ -2143,7 +2149,7 @@ async function importBuah10mg(file) {
         return;
       }
     }
-    await qcSupabase.rpc("refresh_kebersihan_summary");
+
     await loadBuah10mgFromSupabase();
 
     alert(
@@ -4596,20 +4602,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     setupCalibration();
   }
 
-    const hasil = await Promise.allSettled([
-    // Propping harus menunggu dashboard() selesai
-    dashboard().then(() => {
-      if (document.getElementById("dashboardProppingCharts")) {
-        return window.renderDashboardPropping?.();
-      }
-    }),
-    document.getElementById("dashboardBICharts") && renderDashboardBICharts(),
-    document.getElementById("dashboardAgronomiChartGrid") && renderDashboardAgronomi(),
-    document.getElementById("dashboardBuahChartGrid") && renderDashboardBuah()
-  ]);
+  await dashboard();
 
-  hasil.filter(h => h.status === "rejected")
-       .forEach(h => console.error("Gagal memuat dashboard:", h.reason));
+  if (document.getElementById("dashboardBICharts")) {
+    await renderDashboardBICharts();
+  }
+
+  if (document.getElementById("dashboardAgronomiChartGrid")) {
+    await renderDashboardAgronomi();
+  }
+
+  if (document.getElementById("dashboardProppingCharts")) {
+    if (typeof window.renderDashboardPropping === "function") {
+      await window.renderDashboardPropping();
+    }
+  }
+
+  // Panggil grafik Buah 10 MG Dashboard
+  if (document.getElementById("dashboardBuahChartGrid")) {
+    await renderDashboardBuah();
+  }
 });
 
 async function importPropping(file) {
@@ -4659,6 +4671,15 @@ async function importPropping(file) {
 
     console.log("📊 Total baris Excel:", allRows.length);
 
+    /*
+      Struktur Excel:
+      Baris 1-4 = bagian atas/template
+      Baris 5   = header
+      Baris 6+  = data
+
+      Jadi kita mulai dari index 5
+      karena JavaScript dimulai dari index 0.
+    */
     const dataRows = allRows
       .slice(5)
       .filter(row => {
@@ -10425,7 +10446,7 @@ async function setupAgronomi() {
 
 /* =========================================
    PREVIEW FOTO DOKUMENTASI
-   Berlaku untuk Bibit dan Propping
+   Berlaku untuk Bibit, Propping, dan dokumentasi di dashboard
 ========================================= */
 
 (function initDocumentationPhotoPreview() {
@@ -10499,7 +10520,8 @@ async function setupAgronomi() {
   document.addEventListener("click", function (event) {
     const image = event.target.closest(
       "#bibitDocumentationGrid img, " +
-      "#proppingDocumentationGrid img"
+      "#proppingDocumentationGrid img, " +
+      ".dok-block .dok-grid img"        // galeri dokumentasi di dashboard
     );
 
     if (!image) return;
@@ -11941,3 +11963,251 @@ function setupCalibrationSidebar() {
     toggle.setAttribute("aria-expanded", isOpen);
   });
 }
+
+
+// =========================================
+// UKUR TINGGI TOPBAR & JUDUL HALAMAN
+// Dipakai CSS agar judul dan filter bisa menempel bertingkat saat scroll
+// =========================================
+(function () {
+  function qcUpdateStickyOffsets() {
+    const root = document.documentElement;
+    const topbar = document.querySelector(".topbar");
+    const header = document.querySelector(".page-header");
+
+    if (topbar) root.style.setProperty("--topbar-h", `${topbar.offsetHeight}px`);
+    root.style.setProperty("--page-header-h", header ? `${header.offsetHeight}px` : "0px");
+  }
+
+  function qcInitStickyOffsets() {
+    qcUpdateStickyOffsets();
+
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(qcUpdateStickyOffsets);
+      [".topbar", ".page-header"].forEach(selector => {
+        const el = document.querySelector(selector);
+        if (el) observer.observe(el);
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", qcInitStickyOffsets);
+  } else {
+    qcInitStickyOffsets();
+  }
+
+  window.addEventListener("load", qcUpdateStickyOffsets);
+  window.addEventListener("resize", qcUpdateStickyOffsets);
+})();
+
+// =========================================
+// DOKUMENTASI DI BAWAH SETIAP GRAFIK DASHBOARD
+// Tiap bagian grafik punya <div class="dok-block" data-dok="..."> di dalam panelnya.
+// Memakai tabel dan folder yang sama dengan halaman masing-masing, jadi foto yang
+// diupload di sini juga muncul di halaman pengamatannya.
+// Upload dan hapus hanya untuk petugas.
+// =========================================
+(function () {
+  const BUCKET = "qc-documentation";
+  const MARKER = "/storage/v1/object/public/qc-documentation/";
+
+  const JENIS = {
+    bibit:       { label: "Bibit",         table: "bibit_documentation",       folder: "bibit" },
+    agronomi:    { label: "Agronomi",      table: "agronomi_documentation",    folder: "agronomi" },
+    propping:    { label: "Propping",      table: "propping_documentation",    folder: "propping" },
+    bi:          { label: "Bud Injection", table: "bi_documentation",          folder: "bi-documentation" },
+    buah:        { label: "Buah 10 MG",    table: "buah_documentation",        folder: "buah" },
+    calibration: { label: "Calibration",   table: "calibration_documentation", folder: "calibration" }
+  };
+
+  const isPetugas = () => typeof staff === "function" && staff();
+  const blocks = [];
+
+  function buatBlok(root) {
+    const key = root.dataset.dok;
+    const jenis = JENIS[key];
+    if (!jenis || root.dataset.ready) return;
+    root.dataset.ready = "1";
+
+    root.innerHTML = `
+      <div class="dok-head">
+        <div>
+          <h3>📷 Dokumentasi ${esc(jenis.label)}</h3>
+          <p class="dok-info">Memuat dokumentasi...</p>
+        </div>
+        <button type="button" class="btn btn-primary dok-upload" style="display:none;">📷 Upload Foto</button>
+      </div>
+      <div class="documentation-search">
+        <input type="search" class="dok-search" placeholder="Cari berdasarkan keterangan foto...">
+      </div>
+      <div class="documentation-grid dok-grid"></div>
+      <input type="file" class="dok-input" accept="image/*" multiple hidden>`;
+
+    const q = sel => root.querySelector(sel);
+    const state = { sibuk: false, timer: null };
+
+    async function muat() {
+      const grid = q(".dok-grid"), info = q(".dok-info");
+      const kata = q(".dok-search").value.trim();
+
+      if (typeof qcSupabase === "undefined" || !qcSupabase) {
+        grid.innerHTML = '<div class="documentation-empty">Supabase belum tersedia.</div>';
+        return;
+      }
+
+      let query = qcSupabase
+        .from(jenis.table)
+        .select("id,foto_url,keterangan,created_at")
+        .order("created_at", { ascending: false });
+
+      // Tanpa pencarian: 5 foto terbaru. Dengan pencarian: semua yang cocok.
+      query = kata ? query.ilike("keterangan", `%${kata}%`) : query.limit(5);
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error(`Gagal memuat dokumentasi ${jenis.label}:`, error);
+        info.textContent = "";
+        grid.innerHTML = `<div class="documentation-empty">${
+          /relation .* does not exist|schema cache/i.test(error.message || "")
+            ? `Tabel ${esc(jenis.table)} belum dibuat di Supabase.`
+            : "Gagal mengambil dokumentasi."}</div>`;
+        return;
+      }
+
+      if (!data || !data.length) {
+        info.textContent = kata ? "Tidak ada hasil pencarian." : "Belum ada dokumentasi.";
+        grid.innerHTML = `<div class="documentation-empty">${kata
+          ? "Dokumentasi dengan keterangan tersebut tidak ditemukan."
+          : `Belum ada dokumentasi ${esc(jenis.label)}.`}</div>`;
+        return;
+      }
+
+      info.textContent = kata
+        ? `${data.length} dokumentasi ditemukan untuk "${kata}".`
+        : `Menampilkan ${data.length} dokumentasi terbaru.`;
+
+      const petugas = isPetugas();
+      grid.innerHTML = data.map(item => {
+        const tanggal = item.created_at
+          ? new Date(item.created_at).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
+          : "";
+        return `
+          <div class="documentation-card">
+            <a href="${esc(item.foto_url)}" target="_blank" rel="noopener">
+              <img src="${esc(item.foto_url)}" alt="Dokumentasi ${esc(jenis.label)}" loading="lazy">
+            </a>
+            <div class="documentation-card-body">
+              <p>${esc(item.keterangan || `Dokumentasi kegiatan ${jenis.label}`)}</p>
+              <small>${esc(tanggal)}</small>
+              ${petugas ? `<button type="button" class="documentation-delete-btn"
+                data-id="${Number(item.id)}" data-url="${esc(item.foto_url)}">🗑️ Hapus</button>` : ""}
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function upload(files) {
+      if (!files.length) return;
+      if (!isPetugas()) return alert("Hanya Petugas yang dapat mengupload dokumentasi.");
+
+      const keterangan = prompt(`Masukkan keterangan untuk foto dokumentasi ${jenis.label}:`);
+      if (keterangan === null) return;
+      if (!keterangan.trim()) return alert("Keterangan tidak boleh kosong.");
+
+      state.sibuk = true;
+      const btn = q(".dok-upload");
+      btn.disabled = true;
+
+      let berhasil = 0;
+      for (const file of files) {
+        if (!file.type.startsWith("image/")) {
+          alert(`"${file.name}" bukan file gambar dan dilewati.`);
+          continue;
+        }
+
+        const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const path = `${jenis.folder}/${key}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+        const { error: errUpload } = await qcSupabase.storage
+          .from(BUCKET).upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
+        if (errUpload) {
+          console.error("Gagal upload foto:", errUpload);
+          alert("Gagal upload foto: " + errUpload.message);
+          continue;
+        }
+
+        const { data: url } = qcSupabase.storage.from(BUCKET).getPublicUrl(path);
+        const { error: errSimpan } = await qcSupabase
+          .from(jenis.table)
+          .insert({ foto_url: url.publicUrl, keterangan: keterangan.trim() });
+        if (errSimpan) {
+          console.error("Gagal menyimpan data dokumentasi:", errSimpan);
+          await qcSupabase.storage.from(BUCKET).remove([path]);   // jangan tinggalkan foto tanpa data
+          alert("Gagal menyimpan dokumentasi: " + errSimpan.message);
+          continue;
+        }
+        berhasil++;
+      }
+
+      state.sibuk = false;
+      btn.disabled = false;
+      q(".dok-input").value = "";
+      if (berhasil) alert(`✅ ${berhasil} foto dokumentasi ${jenis.label} berhasil diupload.`);
+      muat();
+    }
+
+    async function hapus(id, fotoUrl) {
+      if (!isPetugas()) return alert("Hanya Petugas yang dapat menghapus dokumentasi.");
+      if (!confirm("Yakin ingin menghapus dokumentasi ini?")) return;
+
+      const i = fotoUrl.indexOf(MARKER);
+      if (i === -1) return alert("Path foto tidak dapat ditemukan.");
+      const path = decodeURIComponent(fotoUrl.substring(i + MARKER.length));
+
+      const { error: errStorage } = await qcSupabase.storage.from(BUCKET).remove([path]);
+      if (errStorage) return alert("Gagal menghapus foto dari Storage: " + errStorage.message);
+
+      const { error: errDb } = await qcSupabase.from(jenis.table).delete().eq("id", id);
+      if (errDb) return alert("Foto sudah dihapus dari Storage, tetapi data dokumentasi gagal dihapus.");
+      muat();
+    }
+
+    q(".dok-search").addEventListener("input", () => {
+      clearTimeout(state.timer);
+      state.timer = setTimeout(muat, 300);
+    });
+    q(".dok-upload").addEventListener("click", () => {
+      if (state.sibuk) return;
+      if (!isPetugas()) return alert("Hanya Petugas yang dapat mengupload dokumentasi.");
+      q(".dok-input").click();
+    });
+    q(".dok-input").addEventListener("change", e => upload([...e.target.files]));
+    q(".dok-grid").addEventListener("click", e => {
+      const btn = e.target.closest(".documentation-delete-btn");
+      if (btn) hapus(Number(btn.dataset.id), btn.dataset.url);
+    });
+
+    blocks.push({ muat, tombol: q(".dok-upload") });
+    muat();
+  }
+
+  // Dipanggil saat status petugas berubah: tombol upload dan hapus ikut menyesuaikan
+  window.updateDashboardDokUi = function () {
+    blocks.forEach(b => {
+      b.tombol.style.display = isPetugas() ? "inline-flex" : "none";
+      b.muat();
+    });
+  };
+
+  function init() {
+    const roots = document.querySelectorAll(".dok-block[data-dok]");
+    if (!roots.length) return;   // bukan dashboard
+    roots.forEach(buatBlok);
+    blocks.forEach(b => { b.tombol.style.display = isPetugas() ? "inline-flex" : "none"; });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

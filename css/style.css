@@ -2807,27 +2807,141 @@ select {
 }
 
 /* ==========================================================================
-   13. FILTER ATAS TETAP TERLIHAT (FREEZE) SAAT HALAMAN DI-SCROLL
-   Menempel tepat di bawah topbar. Filter khusus tabel (class "...table-filters"),
-   filter dashboard, dan elemen ber-class "no-sticky" tidak ikut menempel.
+   13. JUDUL HALAMAN + FILTER ATAS TETAP TERLIHAT (FREEZE) SAAT DI-SCROLL
+   Urutan menempel: topbar -> judul halaman (.page-header) -> filter atas.
+   Tinggi topbar dan judul diukur otomatis oleh script.js
+   (variabel --topbar-h dan --page-header-h), jadi aman walau deskripsi 1-2 baris.
+   Filter khusus tabel ("...table-filters"), filter dashboard, dan elemen
+   ber-class "no-sticky" tidak ikut menempel.
    ========================================================================== */
+.page-header:not(.no-sticky) {
+  position: sticky;
+  top: var(--topbar-h, 82px);
+  z-index: 920;                     /* di bawah topbar (1000) */
+  background: var(--bg-main);
+  padding: 16px 0 12px;
+}
+
 .filter-bar:not([class*="table-filters"]):not(.dashboard-agronomi-filter):not(.no-sticky) {
   position: sticky;
-  top: 82px;                    /* sama dengan tinggi topbar */
-  z-index: 900;                 /* di bawah topbar (1000) dan sidebar */
+  top: calc(var(--topbar-h, 82px) + var(--page-header-h, 0px));
+  z-index: 900;
   box-shadow: 0 6px 16px rgba(18, 63, 42, 0.10);
 }
 
-@media (max-width: 800px) {
-  .filter-bar:not([class*="table-filters"]):not(.dashboard-agronomi-filter):not(.no-sticky) {
-    top: 72px;
-  }
-}
-
-/* HP: filter bertumpuk dan tinggi, jadi tidak ditempelkan agar layar tidak sempit */
+/* HP: judul dan filter terlalu tinggi bila ditempel, jadi ikut scroll biasa */
 @media (max-width: 600px) {
+  .page-header:not(.no-sticky) {
+    position: static;
+    padding: 20px 0 14px;
+  }
+
   .filter-bar:not([class*="table-filters"]):not(.dashboard-agronomi-filter):not(.no-sticky) {
     position: static;
     box-shadow: var(--shadow-card);
   }
+}
+
+/* Dashboard Potensi & Actual Recovery A: grafik kiri, tabel Mayor Defect kanan */
+.rc-dash-grid {
+  display: grid;
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.rc-dash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.rc-dash-row .kb-card { min-width: 0; }
+
+.rc-defect-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.rc-defect-table {
+  border-collapse: collapse;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.rc-defect-table th,
+.rc-defect-table td {
+  border: 1px solid #e3e9e5;
+  padding: 6px 7px;
+  text-align: center;
+  min-width: 42px;
+}
+
+.rc-defect-table thead th {
+  background: #eef3ef;
+  font-weight: 700;
+  color: #30483a;
+}
+
+.rc-defect-table thead .rc-g-handling { background: #dce8d2; }
+.rc-defect-table thead .rc-g-plant { background: #fbe5d6; }
+.rc-defect-table thead .rc-g-other { background: #dde6f1; }
+
+.rc-defect-table .rc-d-total {
+  background: #ffc000;
+  font-weight: 700;
+}
+
+.rc-defect-table thead .rc-d-total { background: #ffc000; }
+
+.rc-defect-table .rc-d-zero { color: #9aa7a0; }
+
+.rc-defect-table .rc-d-week {
+  position: sticky;
+  left: 0;
+  background: #fff;
+  font-weight: 700;
+  z-index: 1;
+}
+
+.rc-defect-table thead .rc-d-week { background: #eef3ef; }
+
+@media (max-width: 1100px) {
+  .rc-dash-row { grid-template-columns: 1fr; }
+}
+
+/* Dashboard: dokumentasi di bawah setiap grafik (satu panel dengan grafiknya) */
+.dok-block {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.dok-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dok-head h3 {
+  font-size: 16px;
+  color: var(--g9);
+  margin: 0 0 4px;
+}
+
+.dok-info {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.dok-block .documentation-search { margin-bottom: 14px; }
+
+.dok-block .documentation-card img { cursor: zoom-in; }
+
+@media (max-width: 600px) {
+  .dok-head { flex-direction: column; }
+  .dok-upload { width: 100%; }
 }
